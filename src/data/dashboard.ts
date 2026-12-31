@@ -1,0 +1,61 @@
+// Copy and static labels for /dashboard. Data comes from src/api/dashboard.ts.
+
+export const dashboardContent = {
+  eyebrow: "Dashboard",
+  greeting: {
+    morning: "Good morning",
+    afternoon: "Good afternoon",
+    evening: "Good evening",
+    night: "Welcome back",
+  },
+  fallbackName: "there",
+  managerHint: "You can see and manage everything in this shop.",
+  cashierHint: "Your till, your branch today, and nothing that is not yours to change.",
+  deniedNotice: {
+    owner: "That page is for managers only, so we brought you back to your dashboard.",
+  },
+  roleLabel: {
+    owner: "Manager",
+    cashier: "Cashier",
+  },
+  sections: {
+    snapshot: "Today at a glance",
+    quickLinks: "Your shortcuts",
+    lowStock: "Low stock",
+    device: "Cashier sign-in on this till",
+    offline: "You are offline — showing what was last saved on this device.",
+    noCache: "Nothing is saved for this screen yet, so it will fill in when the connection returns.",
+  },
+  snapshot: {
+    sales: "Sales today",
+    count: "Receipts",
+    average: "Average basket",
+    ussd: "USSD-QR share",
+    byCashier: "By cashier",
+    paymentMix: "Payment mix",
+    empty: "No sales recorded yet today.",
+    noAccess: "Today's totals are not available for this account.",
+    refreshed: "Updated",
+  },
+  lowStock: {
+    title: "Low stock",
+    body: "Products at or below their low-stock level at this branch.",
+    empty: "Nothing is low at this branch. Shelves look stocked.",
+    cta: "Open stock desk",
+    viewOnly: "Ask your manager to restock.",
+    items: "items need attention",
+  },
+  device: {
+    title: "Set up cashier sign-in on this till",
+    body: "Save a branch and cashier to this browser. The login screen will then show that till and ask only for the PIN.",
+    branchLabel: "Branch",
+    staffLabel: "Cashier",
+    save: "Use this till on this browser",
+    saved: "Saved. Cashiers can sign in on this browser with their PIN.",
+    savedFor: "Cashier sign-in on this browser",
+    clear: "Remove till",
+    noStaff: "This branch has no active cashier yet. Add one in Staff & PINs first.",
+    closedSuffix: "(closed)",
+    offline: "Connect to the internet to change which cashier this till is set up for.",
+  },
+} as const;

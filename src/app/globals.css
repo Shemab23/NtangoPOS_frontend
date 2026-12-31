@@ -1,0 +1,243 @@
+@import "tailwindcss";
+
+/* NtangoPOS - "Shopfront Sign" (Signwork) tokens.
+   Plaster ground, enamel green for checkout/confirmed, deep ink for prices,
+   warm amber for offline, pending trays and low stock.
+
+   Calm colour rule: a primary colour is never poured over a surface raw.
+   Every primary has a tint-to-shade ramp; big surfaces use 50-200 tints or
+   the 800-900 shades, and the pure 500/600 is reserved for the single primary
+   action or a small seal on a view. Neutrals carry the rest of the page. */
+@theme {
+  --color-plaster: #f6f3ec;
+  --color-fresh-coat: #fffdf8;
+  --color-ink: #141917;
+  --color-muted: #565f59;
+  --color-line: #d9d2c3;
+  --color-line-strong: #b3aa95;
+
+  /* Enamel green ramp (tints 50-400, primary 500-600, shades 700-900) */
+  --color-enamel-50: #f0f6f2;
+  --color-enamel-100: #dcebe2;
+  --color-enamel-200: #bcd8c8;
+  --color-enamel-300: #8fbea5;
+  --color-enamel-400: #5c9d7d;
+  --color-enamel-500: #1f6d4a;
+  --color-enamel-600: #0f5c3a;
+  --color-enamel-700: #0b4429;
+  --color-enamel-800: #083522;
+  --color-enamel-900: #06281a;
+  --color-enamel-green: #0f5c3a;
+  --color-enamel-deep: #0b4429;
+
+  /* Amber ramp */
+  --color-amber-50: #fdf6ea;
+  --color-amber-100: #fbe8cc;
+  --color-amber-200: #f6d29f;
+  --color-amber-300: #efb46f;
+  --color-amber-400: #e89f45;
+  --color-amber-500: #e08a1e;
+  --color-amber-600: #b86d12;
+  --color-amber-700: #8a510f;
+  --color-amber-800: #6b3f06;
+  --color-amber-900: #4c2d06;
+  --color-amber: #e08a1e;
+  --color-amber-wash: #fbe8cc;
+  --color-amber-ink: #6b3f06;
+
+  /* Brick (danger) */
+  --color-brick-50: #fdf3f1;
+  --color-brick-100: #f8e2dd;
+  --color-brick-700: #9c3129;
+  --color-brick-800: #7c2520;
+  --color-brick: #9c3129;
+  --color-brick-wash: #f8e2dd;
+
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui,
+    sans-serif;
+  --font-body: "Karla Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas,
+    monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-plaster);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-plaster font-body text-ink antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display;
+    text-wrap: balance;
+    letter-spacing: -0.015em;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button,
+  [role="button"],
+  a,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-enamel-green);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-amber);
+    color: var(--color-ink);
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+}
+
+@layer utilities {
+  .tnum {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sheet-in {
+    animation: sheet-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .fade-in {
+    animation: fade-in 140ms ease-out both;
+  }
+
+  /* Home page overlay buttons: sit on top of imagery with a clear or slightly
+     translucent surface. Kept here so every overlay button uses the same
+     contrast-safe mix. */
+  .overlay-glass {
+    background-color: rgb(255 253 248 / 0.82);
+    color: var(--color-ink);
+    backdrop-filter: blur(10px) saturate(1.1);
+  }
+
+  .overlay-glass:hover {
+    background-color: rgb(255 253 248 / 0.94);
+  }
+
+  .overlay-clear {
+    background-color: rgb(20 25 23 / 0.28);
+    color: #fffdf8;
+    backdrop-filter: blur(8px);
+  }
+
+  .overlay-clear:hover {
+    background-color: rgb(20 25 23 / 0.42);
+  }
+
+  /* Skeleton shimmer for loading states. */
+  .skeleton {
+    background-color: rgb(20 25 23 / 0.06);
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-in,
+  .fade-in,
+  .skeleton {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Thermal receipt printing: browser print dialog only. */
+@media print {
+  @page {
+    margin: 4mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .receipt-stage {
+    display: block !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+  }
+
+  .receipt-paper {
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+}

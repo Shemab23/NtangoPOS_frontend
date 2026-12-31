@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" role="img" aria-label="Illustration: a shopkeeper ringing up a sale on a tablet at a bright neighbourhood shop counter">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3ede1"/>
+      <stop offset="1" stop-color="#e6dcc8"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbe8cc"/>
+      <stop offset="0.65" stop-color="#f6d29f"/>
+      <stop offset="1" stop-color="#efb46f"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#141917" stop-opacity="0.82"/>
+      <stop offset="0.38" stop-color="#141917" stop-opacity="0.42"/>
+      <stop offset="0.62" stop-color="#141917" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#141917" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0f6f2"/>
+      <stop offset="1" stop-color="#dcebe2"/>
+    </linearGradient>
+    <linearGradient id="counterFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b4429"/>
+      <stop offset="1" stop-color="#06281a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- wall -->
+  <rect width="1600" height="1000" fill="url(#wall)"/>
+
+  <!-- window with hills -->
+  <g>
+    <rect x="1080" y="70" width="440" height="380" rx="10" fill="#fffdf8"/>
+    <rect x="1098" y="88" width="404" height="344" rx="4" fill="url(#sky)"/>
+    <circle cx="1392" cy="186" r="46" fill="#fbe8cc" opacity="0.9"/>
+    <path d="M1098 352 L1206 262 L1290 322 L1372 236 L1450 318 L1502 286 L1502 432 L1098 432 Z" fill="#5c9d7d"/>
+    <path d="M1098 392 L1196 330 L1296 384 L1398 318 L1502 372 L1502 432 L1098 432 Z" fill="#1f6d4a"/>
+    <path d="M1098 414 C1180 392 1250 408 1330 420 C1400 430 1460 410 1502 404 L1502 432 L1098 432 Z" fill="#0b4429"/>
+    <rect x="1098" y="88" width="404" height="344" fill="none" stroke="#141917" stroke-opacity="0.12" stroke-width="6"/>
+    <rect x="1294" y="88" width="12" height="344" fill="#fffdf8"/>
+    <rect x="1098" y="252" width="404" height="12" fill="#fffdf8"/>
+    <rect x="1070" y="450" width="460" height="20" rx="6" fill="#d9d2c3"/>
+    <!-- plant on sill -->
+    <rect x="1436" y="408" width="46" height="44" rx="6" fill="#9c3129"/>
+    <path d="M1459 408 C1440 380 1436 354 1444 330 C1462 348 1468 372 1462 406 Z" fill="#1f6d4a"/>
+    <path d="M1462 408 C1474 384 1490 366 1508 356 C1504 382 1488 400 1468 410 Z" fill="#5c9d7d"/>
+  </g>
+
+  <!-- hanging lamp -->
+  <g>
+    <rect x="880" y="0" width="6" height="104" fill="#141917" opacity="0.4"/>
+    <path d="M838 104 L928 104 L950 168 L816 168 Z" fill="#0b4429"/>
+    <ellipse cx="883" cy="170" rx="67" ry="9" fill="#fbe8cc"/>
+  </g>
+
+  <!-- back shelves -->
+  <g>
+    <rect x="360" y="96" width="620" height="470" rx="8" fill="#fffdf8" opacity="0.55"/>
+    <rect x="360" y="248" width="620" height="14" rx="4" fill="#b3aa95"/>
+    <rect x="360" y="404" width="620" height="14" rx="4" fill="#b3aa95"/>
+    <rect x="360" y="552" width="620" height="14" rx="4" fill="#b3aa95"/>
+    <!-- top shelf items -->
+    <g>
+      <rect x="392" y="176" width="56" height="72" rx="8" fill="#dcebe2"/>
+      <rect x="392" y="164" width="56" height="18" rx="6" fill="#0f5c3a"/>
+      <rect x="404" y="204" width="32" height="22" rx="4" fill="#8fbea5"/>
+      <rect x="470" y="150" width="44" height="98" rx="10" fill="#f6d29f"/>
+      <rect x="478" y="132" width="28" height="24" rx="6" fill="#8a510f"/>
+      <rect x="478" y="190" width="28" height="34" rx="4" fill="#fffdf8"/>
+      <rect x="536" y="168" width="66" height="80" rx="6" fill="#bcd8c8"/>
+      <rect x="548" y="190" width="42" height="14" rx="3" fill="#0b4429"/>
+      <rect x="548" y="212" width="30" height="10" rx="3" fill="#0b4429" opacity="0.6"/>
+      <rect x="626" y="156" width="46" height="92" rx="8" fill="#e08a1e"/>
+      <rect x="636" y="180" width="26" height="40" rx="4" fill="#fdf6ea"/>
+      <rect x="692" y="176" width="58" height="72" rx="8" fill="#9c3129" opacity="0.85"/>
+      <rect x="704" y="196" width="34" height="20" rx="4" fill="#fbe8cc"/>
+      <rect x="772" y="148" width="44" height="100" rx="10" fill="#0f5c3a"/>
+      <rect x="780" y="176" width="28" height="44" rx="4" fill="#dcebe2"/>
+      <rect x="838" y="166" width="62" height="82" rx="6" fill="#f6d29f"/>
+      <rect x="852" y="188" width="34" height="14" rx="3" fill="#8a510f"/>
+      <rect x="916" y="172" width="44" height="76" rx="8" fill="#bcd8c8"/>
+    </g>
+    <!-- middle shelf -->
+    <g>
+      <rect x="392" y="300" width="78" height="104" rx="8" fill="#fffdf8"/>
+      <rect x="404" y="316" width="54" height="14" rx="3" fill="#9c3129"/>
+      <rect x="404" y="340" width="40" height="10" rx="3" fill="#565f59" opacity="0.5"/>
+      <rect x="404" y="358" width="48" height="10" rx="3" fill="#565f59" opacity="0.35"/>
+      <rect x="492" y="284" width="50" height="120" rx="10" fill="#fbe8cc"/>
+      <rect x="500" y="270" width="34" height="22" rx="6" fill="#0b4429"/>
+      <rect x="500" y="330" width="34" height="42" rx="4" fill="#e08a1e"/>
+      <rect x="564" y="312" width="72" height="92" rx="6" fill="#1f6d4a"/>
+      <rect x="578" y="334" width="44" height="16" rx="3" fill="#fbe8cc"/>
+      <rect x="578" y="360" width="28" height="10" rx="3" fill="#fbe8cc" opacity="0.65"/>
+      <rect x="658" y="290" width="52" height="114" rx="10" fill="#8fbea5"/>
+      <rect x="668" y="290" width="32" height="16" rx="5" fill="#0b4429"/>
+      <rect x="666" y="340" width="36" height="40" rx="4" fill="#f0f6f2"/>
+      <rect x="732" y="318" width="66" height="86" rx="6" fill="#efb46f"/>
+      <rect x="746" y="338" width="38" height="14" rx="3" fill="#6b3f06"/>
+      <rect x="820" y="296" width="46" height="108" rx="10" fill="#0b4429"/>
+      <rect x="830" y="330" width="26" height="46" rx="4" fill="#dcebe2"/>
+      <rect x="888" y="316" width="72" height="88" rx="6" fill="#d9d2c3"/>
+      <rect x="902" y="340" width="44" height="14" rx="3" fill="#565f59"/>
+    </g>
+    <!-- lower shelf (partly hidden by people and counter) -->
+    <g>
+      <rect x="392" y="470" width="70" height="82" rx="6" fill="#bcd8c8"/>
+      <rect x="478" y="452" width="56" height="100" rx="10" fill="#0f5c3a"/>
+      <rect x="550" y="468" width="76" height="84" rx="6" fill="#f6d29f"/>
+      <rect x="644" y="458" width="50" height="94" rx="10" fill="#e08a1e"/>
+      <rect x="712" y="474" width="66" height="78" rx="6" fill="#fffdf8"/>
+      <rect x="796" y="462" width="46" height="90" rx="10" fill="#9c3129" opacity="0.8"/>
+      <rect x="860" y="476" width="72" height="76" rx="6" fill="#dcebe2"/>
+    </g>
+  </g>
+
+  <!-- price tags strung on shelf edge -->
+  <g fill="#fffdf8" stroke="#b3aa95" stroke-width="2">
+    <rect x="426" y="262" width="38" height="22" rx="4"/>
+    <rect x="668" y="262" width="38" height="22" rx="4"/>
+    <rect x="838" y="418" width="38" height="22" rx="4"/>
+  </g>
+
+  <!-- shopkeeper behind the counter -->
+  <g>
+    <!-- body / shirt -->
+    <path d="M636 640 C640 520 688 462 760 458 C838 462 884 520 890 640 Z" fill="#fffdf8"/>
+    <!-- apron -->
+    <path d="M688 640 C690 560 712 512 760 508 C808 512 832 560 834 640 Z" fill="#1f6d4a"/>
+    <rect x="736" y="560" width="48" height="34" rx="6" fill="#0b4429"/>
+    <!-- neck -->
+    <rect x="742" y="424" width="36" height="44" rx="12" fill="#7a4a2b"/>
+    <!-- head -->
+    <circle cx="760" cy="382" r="56" fill="#8a5633"/>
+    <!-- hair / headwrap -->
+    <path d="M704 376 C700 318 734 292 766 294 C804 296 824 326 818 372 C798 352 776 344 752 348 C732 352 716 362 704 376 Z" fill="#141917"/>
+    <path d="M696 372 C704 326 738 300 772 302 C800 306 820 326 824 356 C800 336 768 332 742 342 C722 350 706 360 696 372 Z" fill="#e08a1e"/>
+    <!-- arms reaching to the tablet -->
+    <path d="M868 520 C916 526 950 548 972 586 C968 602 950 610 936 604 C914 570 888 552 862 548 Z" fill="#8a5633"/>
+    <path d="M652 520 C604 530 574 560 560 600 C568 614 586 616 598 606 C614 574 636 552 660 548 Z" fill="#8a5633"/>
+    <rect x="862" y="520" width="50" height="34" rx="10" fill="#1f6d4a" opacity="0.35"/>
+  </g>
+
+  <!-- counter top + front -->
+  <g>
+    <rect x="0" y="628" width="1600" height="44" fill="#efe6d4"/>
+    <rect x="0" y="628" width="1600" height="10" fill="#fffdf8"/>
+    <rect x="0" y="672" width="1600" height="328" fill="url(#counterFront)"/>
+    <g fill="none" stroke="#0f5c3a" stroke-width="4" opacity="0.55">
+      <rect x="60" y="712" width="330" height="230" rx="14"/>
+      <rect x="440" y="712" width="330" height="230" rx="14"/>
+      <rect x="820" y="712" width="330" height="230" rx="14"/>
+      <rect x="1200" y="712" width="330" height="230" rx="14"/>
+    </g>
+    <rect x="0" y="672" width="1600" height="14" fill="#141917" opacity="0.16"/>
+  </g>
+
+  <!-- green enamel badge on counter front -->
+  <g>
+    <rect x="112" y="760" width="226" height="64" rx="32" fill="#fbe8cc"/>
+    <circle cx="148" cy="792" r="16" fill="#0f5c3a"/>
+    <path d="M140 792 l6 6 l11 -13" fill="none" stroke="#fffdf8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="176" y="800" font-family="Verdana, Geneva, sans-serif" font-size="21" font-weight="700" fill="#6b3f06">OPEN · SALES</text>
+  </g>
+
+  <!-- produce basket on the counter -->
+  <g>
+    <ellipse cx="250" cy="628" rx="120" ry="18" fill="#141917" opacity="0.14"/>
+    <path d="M150 560 L350 560 L330 630 L170 630 Z" fill="#b86d12"/>
+    <path d="M150 560 L350 560 L346 580 L154 580 Z" fill="#8a510f"/>
+    <!-- tomatoes -->
+    <circle cx="196" cy="552" r="26" fill="#9c3129"/>
+    <circle cx="236" cy="540" r="30" fill="#b43a30"/>
+    <circle cx="276" cy="552" r="26" fill="#9c3129"/>
+    <circle cx="216" cy="520" r="22" fill="#c0473c"/>
+    <circle cx="258" cy="516" r="22" fill="#b43a30"/>
+    <!-- greens -->
+    <path d="M300 556 C308 506 336 484 366 486 C358 520 338 546 312 562 Z" fill="#1f6d4a"/>
+    <path d="M310 558 C326 524 352 512 380 516 C368 540 344 558 316 564 Z" fill="#5c9d7d"/>
+    <circle cx="196" cy="518" r="10" fill="#5c9d7d"/>
+  </g>
+
+  <!-- tablet till on the counter -->
+  <g>
+    <ellipse cx="1150" cy="632" rx="150" ry="14" fill="#141917" opacity="0.18"/>
+    <rect x="1080" y="592" width="140" height="38" rx="10" fill="#141917"/>
+    <rect x="1104" y="600" width="92" height="14" rx="7" fill="#565f59"/>
+    <rect x="1016" y="436" width="268" height="176" rx="18" fill="#141917"/>
+    <rect x="1030" y="450" width="240" height="148" rx="8" fill="url(#screen)"/>
+    <rect x="1030" y="450" width="240" height="34" rx="8" fill="#0f5c3a"/>
+    <rect x="1046" y="460" width="88" height="12" rx="6" fill="#dcebe2"/>
+    <circle cx="1252" cy="467" r="7" fill="#e08a1e"/>
+    <rect x="1044" y="500" width="120" height="12" rx="6" fill="#8fbea5"/>
+    <rect x="1044" y="522" width="80" height="12" rx="6" fill="#bcd8c8"/>
+    <rect x="1044" y="552" width="104" height="28" rx="14" fill="#0f5c3a"/>
+    <rect x="1058" y="562" width="76" height="8" rx="4" fill="#f0f6f2"/>
+    <text x="1196" y="536" font-family="Verdana, Geneva, sans-serif" font-size="30" font-weight="700" fill="#141917">1,300</text>
+    <text x="1198" y="556" font-family="Verdana, Geneva, sans-serif" font-size="13" font-weight="700" fill="#565f59">RWF</text>
+    <rect x="1192" y="572" width="62" height="16" rx="8" fill="#f6d29f"/>
+  </g>
+
+  <!-- receipt printer beside the tablet -->
+  <g>
+    <rect x="1316" y="516" width="126" height="112" rx="14" fill="#f0f6f2"/>
+    <rect x="1316" y="516" width="126" height="30" rx="14" fill="#bcd8c8"/>
+    <rect x="1340" y="486" width="78" height="52" rx="4" fill="#fffdf8"/>
+    <g fill="#b3aa95">
+      <rect x="1350" y="496" width="58" height="5" rx="2.5"/>
+      <rect x="1350" y="508" width="44" height="5" rx="2.5"/>
+      <rect x="1350" y="520" width="52" height="5" rx="2.5"/>
+    </g>
+    <circle cx="1420" cy="590" r="7" fill="#1f6d4a"/>
+    <rect x="1340" y="580" width="46" height="16" rx="8" fill="#d9d2c3"/>
+  </g>
+
+  <!-- left-side translucent shade so white overlay copy always reads -->
+  <rect width="1600" height="1000" fill="url(#shade)"/>
+</svg>
