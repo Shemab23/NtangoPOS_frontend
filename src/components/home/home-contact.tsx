@@ -11,13 +11,13 @@ function NoticeLine({ light = false }: { light?: boolean }) {
   return (
     <p
       className={cx(
-        "inline-flex items-start gap-2.5 rounded-[14px] border px-3.5 py-2.5 text-left text-sm font-bold leading-snug",
+        "inline-flex items-start gap-2.5 rounded-[14px] border px-3.5 py-2.5 text-left text-sm font-bold leading-snug backdrop-blur-sm",
         light
-          ? "border-amber-200/40 bg-amber-100/15 text-amber-100"
-          : "border-amber-200 bg-amber-50/95 text-amber-800",
+          ? "border-amber-300/30 bg-enamel-950/55 text-amber-200"
+          : "border-amber-300/30 bg-ink/55 text-amber-200",
       )}
     >
-      <Icon name="shield" className="mt-0.5 size-4 shrink-0" />
+      <Icon name="shield" className="mt-0.5 size-4 shrink-0 text-amber-300" />
       <span>{copy.notice}</span>
     </p>
   );
@@ -42,11 +42,11 @@ function Actions({ tone }: { tone: "overlay" | "solid" }) {
                     tone === "overlay"
                       ? "bg-enamel-500 text-plaster hover:bg-enamel-600"
                       : "bg-enamel-green text-plaster hover:bg-enamel-deep",
-                    "shadow-[0_16px_36px_rgba(6,40,26,0.35)]",
+                    "shadow-[0_16px_36px_rgba(6,40,26,0.4)]",
                   )
                 : tone === "overlay"
-                  ? "overlay-glass border border-plaster/40 text-plaster"
-                  : "border border-line-strong bg-fresh-coat text-ink hover:border-ink",
+                  ? "border border-plaster/25 bg-ink/55 text-plaster backdrop-blur-md hover:border-plaster/45 hover:bg-ink/70"
+                  : "border border-plaster/20 bg-enamel-800/75 text-plaster hover:border-plaster/40 hover:bg-enamel-800",
             )}
           >
             <span
@@ -56,30 +56,29 @@ function Actions({ tone }: { tone: "overlay" | "solid" }) {
                 primary
                   ? "bg-plaster/15 text-plaster"
                   : tone === "overlay"
-                    ? "bg-plaster/15 text-plaster"
-                    : "bg-enamel-50 text-enamel-700",
+                    ? "bg-plaster/12 text-plaster"
+                    : "bg-plaster/10 text-plaster",
               )}
             >
               <Icon name={action.icon} className="size-5" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-base font-extrabold leading-tight">
+              <span className="block text-base font-extrabold leading-tight text-plaster">
                 {action.label}
               </span>
               <span
                 className={cx(
                   "mt-0.5 block truncate text-xs font-semibold",
-                  primary
-                    ? "text-plaster/80"
-                    : tone === "overlay"
-                      ? "text-plaster/75"
-                      : "text-muted",
+                  primary ? "text-plaster/85" : "text-plaster/70",
                 )}
               >
                 {action.hint}
               </span>
             </span>
-            <Icon name="arrow-right" className="size-5 shrink-0 opacity-70" />
+            <Icon
+              name="arrow-right"
+              className="size-5 shrink-0 text-plaster/70"
+            />
           </a>
         );
       })}
@@ -100,13 +99,13 @@ function ContactBody({ tone }: { tone: "overlay" | "solid" }) {
         >
           {copy.eyebrow}
         </p>
-        <h2 className="mx-auto mt-2 max-w-[18ch] font-display text-4xl font-extrabold leading-[0.98] tracking-[-0.035em] text-plaster sm:text-5xl lg:text-[56px]">
+        <h2 className="mx-auto mt-2 max-w-[18ch] font-display text-4xl font-extrabold leading-[0.98] tracking-[-0.035em] text-plaster drop-shadow-[0_2px_12px_rgba(0,0,0,0.45)] sm:text-5xl lg:text-[56px]">
           {copy.title}
         </h2>
         <div className="mt-5 flex justify-center">
           <NoticeLine light={light} />
         </div>
-        <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-plaster/85">
+        <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-plaster/85 drop-shadow-[0_1px_8px_rgba(0,0,0,0.45)]">
           {copy.body}
         </p>
       </Reveal>
@@ -122,7 +121,7 @@ function ContactBody({ tone }: { tone: "overlay" | "solid" }) {
   );
 }
 
-/** Contact / Get Set Up: shopfront image behind everything, centred copy on a light scrim. */
+/** Contact / Get Set Up: shopfront image behind everything, centred copy on a balanced scrim. */
 export function HomeContact() {
   return (
     <section
@@ -137,10 +136,9 @@ export function HomeContact() {
         sizes="100vw"
         className="object-cover object-center"
       />
-      {/* Light scrim so the shopfront photo stays visible behind the copy. */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-b from-ink/65 via-ink/35 to-ink/70"
+        className="absolute inset-0 bg-gradient-to-b from-ink/75 via-ink/55 to-ink/80 opacity-75"
       />
       <ContactBody tone="overlay" />
     </section>

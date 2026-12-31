@@ -1,15 +1,8 @@
 @import "tailwindcss";
 
-/* NtangoPOS - "Shopfront Sign" (Signwork) tokens.
-   Plaster ground, enamel green for checkout/confirmed, deep ink for prices,
-   warm amber for offline, pending trays and low stock.
-
-   Calm colour rule: a primary colour is never poured over a surface raw.
-   Every primary has a tint-to-shade ramp; big surfaces use 50-200 tints or
-   the 800-900 shades, and the pure 500/600 is reserved for the single primary
-   action or a small seal on a view. Neutrals carry the rest of the page. */
 @theme {
   --color-plaster: #f6f3ec;
+  --color-plaster-ink: #faf0d9;
   --color-fresh-coat: #fffdf8;
   --color-ink: #141917;
   --color-muted: #565f59;
@@ -53,11 +46,11 @@
   --color-brick: #9c3129;
   --color-brick-wash: #f8e2dd;
 
-  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui,
-    sans-serif;
+  --font-display:
+    "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Karla Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas,
-    monospace;
+  --font-mono:
+    ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, monospace;
 }
 
 @layer base {

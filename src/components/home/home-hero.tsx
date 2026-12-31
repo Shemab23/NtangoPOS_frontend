@@ -5,7 +5,7 @@ import { Reveal } from "@/components/motion";
 import { buttonClass } from "@/lib/ui-classes";
 import { homeHero } from "@/data/home";
 
-/** Home hero: the shop photo fills the band, copy sits centred on a light scrim so the picture still reads. */
+/** Home hero: the shop photo fills the band, copy sits centred on a balanced scrim so the picture still reads. */
 export function HomeHero() {
   const hero = homeHero;
   return (
@@ -19,20 +19,20 @@ export function HomeHero() {
         sizes="100vw"
         className="object-cover object-center"
       />
-      {/* Light, even scrim: enough contrast for the copy, never a blackout. */}
+      {/* Balanced semi-transparent grayish-charcoal scrim so plaster text reads cleanly */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-b from-ink/50 via-ink/20 to-ink/60"
+        className="absolute inset-0 bg-gradient-to-b from-ink/55 via-ink/35 to-ink/80"
       />
 
       <div className="relative mx-auto w-full max-w-4xl px-4 py-20 text-center sm:px-6 sm:py-28">
         <Reveal>
-          <h1 className="mx-auto max-w-[18ch] font-display text-[42px] font-extrabold leading-[0.95] tracking-[-0.04em] text-plaster drop-shadow-[0_2px_18px_rgba(6,40,26,0.45)] sm:text-6xl lg:text-[74px]">
+          <h1 className="mx-auto max-w-[18ch] font-display text-[42px] font-extrabold leading-[0.95] tracking-[-0.04em] text-plaster drop-shadow-[0_2px_16px_rgba(0,0,0,0.45)] sm:text-6xl lg:text-[74px]">
             {hero.headline}
           </h1>
         </Reveal>
         <Reveal delay={0.08}>
-          <p className="mx-auto mt-6 max-w-2xl text-base font-medium leading-relaxed text-plaster/90 drop-shadow-[0_1px_10px_rgba(6,40,26,0.5)] sm:text-lg">
+          <p className="mx-auto mt-6 max-w-2xl text-base font-medium leading-relaxed text-plaster/85 drop-shadow-[0_1px_10px_rgba(0,0,0,0.45)] sm:text-lg">
             {hero.subheadline}
           </p>
         </Reveal>
@@ -40,26 +40,30 @@ export function HomeHero() {
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row sm:flex-wrap">
             <Link
               href={hero.primaryAction.href}
-              className={buttonClass("primary", "lg", "bg-enamel-500 hover:bg-enamel-600")}
+              className={buttonClass(
+                "primary",
+                "lg",
+                "bg-enamel-500 text-plaster shadow-[0_16px_36px_rgba(6,40,26,0.4)] hover:bg-enamel-500 hover:text-plaster",
+              )}
             >
               {hero.primaryAction.label}
             </Link>
             <a
               href={hero.secondaryAction.href}
-              className={buttonClass("secondary", "lg", "overlay-glass border-plaster/30")}
+              className="inline-flex min-h-[54px] items-center justify-center rounded-full border border-plaster/25 bg-ink/60 px-7 py-3.5 text-base font-extrabold text-plaster backdrop-blur-md"
             >
               {hero.secondaryAction.label}
             </a>
           </div>
         </Reveal>
         <Reveal delay={0.24}>
-          <p className="mx-auto mt-6 max-w-xl text-xs font-semibold leading-relaxed text-plaster/80 sm:text-sm">
+          <p className="mx-auto mt-6 max-w-xl text-xs font-semibold leading-relaxed text-plaster/80 drop-shadow-[0_1px_8px_rgba(0,0,0,0.45)] sm:text-sm">
             {hero.trustLine}
           </p>
           <p className="mt-5 text-sm font-bold">
             <Link
               href="/partners"
-              className="inline-flex items-center gap-1.5 text-amber-200 underline decoration-amber-200/40 decoration-2 underline-offset-4 transition-colors hover:text-amber-100"
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/25 bg-ink/45 px-4 py-1.5 text-amber-200 backdrop-blur-sm"
             >
               Looking for a shop? Browse partner shops &amp; shelf prices
               <Icon name="arrow-right" className="size-4" />
@@ -116,18 +120,26 @@ export function HomeHero_Offline() {
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row sm:flex-wrap">
           <Link
             href={hero.primaryAction.href}
-            className={buttonClass("primary", "lg", "bg-enamel-500 hover:bg-enamel-600")}
+            className={buttonClass(
+              "primary",
+              "lg",
+              "bg-enamel-500 text-plaster hover:bg-enamel-500 hover:text-plaster",
+            )}
           >
             {hero.primaryAction.label}
           </Link>
           <a
             href={hero.secondaryAction.href}
-            className={buttonClass("secondary", "lg", "overlay-glass border-plaster/30")}
+            className={buttonClass(
+              "secondary",
+              "lg",
+              "border border-plaster/25 bg-enamel-800/80 text-plaster hover:border-plaster/25 hover:bg-enamel-800/80 hover:text-shadow-black",
+            )}
           >
             {hero.secondaryAction.label}
           </a>
         </div>
-        <p className="mx-auto mt-6 max-w-xl text-xs font-semibold leading-relaxed text-plaster/70 sm:text-sm">
+        <p className="mx-auto mt-6 max-w-xl text-xs font-semibold leading-relaxed text-plaster/75 sm:text-sm">
           {hero.trustLine}
         </p>
       </div>

@@ -12,15 +12,27 @@ import { Icon } from "@/components/icons";
 import { Leave } from "@/components/motion";
 import { Button, Field, Notice, cx, inputClass } from "@/components/ui";
 
-const CATEGORIES: Array<{ id: ContactReportCategory; label: string; hint: string }> = [
-  { id: "bug", label: "Report a bug", hint: "Something on the site, till or dashboard is broken" },
+const CATEGORIES: Array<{
+  id: ContactReportCategory;
+  label: string;
+  hint: string;
+}> = [
+  {
+    id: "bug",
+    label: "Report a bug",
+    hint: "Something on the site, till or dashboard is broken",
+  },
   {
     id: "client_incident",
     label: "Something happened to a visiting client",
     hint: "A customer could not pay, got the wrong price or left unhappy",
   },
   { id: "setup", label: "Setup help", hint: "Getting your shop ready" },
-  { id: "other", label: "Something else", hint: "Anything that does not fit above" },
+  {
+    id: "other",
+    label: "Something else",
+    hint: "Anything that does not fit above",
+  },
 ];
 
 export function ContactReportForm() {
@@ -45,7 +57,8 @@ export function ContactReportForm() {
         email: email.trim() || undefined,
         phone: phone.trim() || undefined,
         shopName: shopName.trim() || undefined,
-        pagePath: typeof window !== "undefined" ? window.location.pathname : undefined,
+        pagePath:
+          typeof window !== "undefined" ? window.location.pathname : undefined,
         message: message.trim(),
       });
       setSent(true);
@@ -55,7 +68,8 @@ export function ContactReportForm() {
     }
   }
 
-  const selected = CATEGORIES.find((entry) => entry.id === category) ?? CATEGORIES[0]!;
+  const selected =
+    CATEGORIES.find((entry) => entry.id === category) ?? CATEGORIES[0]!;
 
   return (
     <div className="mx-auto mt-8 max-w-3xl">
@@ -74,7 +88,10 @@ export function ContactReportForm() {
             Report a bug or something that happened to a visiting client
             <Icon
               name="chevron-down"
-              className={cx("size-4 transition-transform", open && "rotate-180")}
+              className={cx(
+                "size-4 transition-transform",
+                open && "rotate-180",
+              )}
             />
           </button>
         </div>
@@ -87,7 +104,9 @@ export function ContactReportForm() {
           className="mt-4 rounded-[22px] border border-plaster/20 bg-fresh-coat/95 p-5 text-left text-ink shadow-[0_24px_60px_rgba(6,40,26,0.3)] backdrop-blur sm:p-6"
         >
           <fieldset>
-            <legend className="text-sm font-extrabold text-ink">What happened?</legend>
+            <legend className="text-sm font-extrabold text-ink">
+              What happened?
+            </legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {CATEGORIES.map((entry) => {
                 const active = entry.id === category;
@@ -168,7 +187,11 @@ export function ContactReportForm() {
 
           <div className="mt-3">
             <Field
-              label={category === "client_incident" ? "What happened to the client?" : "Tell us what happened"}
+              label={
+                category === "client_incident"
+                  ? "What happened to the client?"
+                  : "Tell us what happened"
+              }
               htmlFor="report-message"
               hint={selected.hint}
             >
@@ -213,9 +236,12 @@ export function ContactReportForm() {
           <span className="mx-auto grid size-10 place-items-center rounded-full bg-enamel-100 text-enamel-800">
             <Icon name="check" className="size-5" />
           </span>
-          <p className="mt-2 font-display text-lg font-extrabold">Report received.</p>
+          <p className="mt-2 font-display text-lg font-extrabold">
+            Report received.
+          </p>
           <p className="mt-1 text-sm font-semibold text-muted">
-            Thank you — the NtangoPOS team will follow up using the contact details you left.
+            Thank you — the NtangoPOS team will follow up using the contact
+            details you left.
           </p>
           <button
             type="button"
