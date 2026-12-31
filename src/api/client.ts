@@ -1,13 +1,3 @@
-// Generic API wrapper for the NtangoPOS backend.
-//
-//   apiRequest({ method: "GET",  path: "/api/branches", responseSchema: branchesResponseSchema })
-//   apiRequest({ method: "POST", path: "/api/branches", body, bodySchema, responseSchema })
-//
-// The caller passes the intended response type as a Zod schema; the wrapper
-// validates the request body against bodySchema (when given) and the decoded
-// response against responseSchema. Anything that does not match is rejected
-// with an ApiError instead of leaking a wrong shape into the UI.
-
 import type { ZodType } from "zod";
 import { ApiError, apiErrorFromPayload, issuesFromZod } from "./errors";
 
@@ -41,7 +31,7 @@ export interface ApiRequestOptions<TResponse, TBody = undefined> {
   timeoutMs?: number;
 }
 
-export const DEFAULT_API_TIMEOUT_MS = 15_000;
+export const DEFAULT_API_TIMEOUT_MS = 45_000;
 export const FALLBACK_BASE_URL = "http://localhost:4000";
 
 // ------------------------------------------------------------------ token + base url
@@ -59,7 +49,9 @@ export function getApiToken(): string | null {
 
 export function getApiBaseUrl(): string {
   const configured = process.env.NEXT_PUBLIC_BACKEND_URL;
-  return (configured && configured.trim() ? configured.trim() : FALLBACK_BASE_URL).replace(/\/+$/, "");
+  return (
+    configured && configured.trim() ? configured.trim() : FALLBACK_BASE_URL
+  ).replace(/\/+$/, "");
 }
 
 /**
@@ -68,7 +60,11 @@ export function getApiBaseUrl(): string {
  * an offline-kind ApiError when the network cannot reach it.
  */
 export async function pingBackend(
-  options: { baseUrl?: string; fetchImpl?: typeof fetch; timeoutMs?: number } = {},
+  options: {
+    baseUrl?: string;
+    fetchImpl?: typeof fetch;
+    timeoutMs?: number;
+  } = {},
 ): Promise<void> {
   if (isBrowserOffline()) {
     throw new ApiError({
@@ -77,14 +73,25 @@ export async function pingBackend(
       kind: "offline",
     });
   }
-  const url = buildApiUrl("/api/auth/me", undefined, options.baseUrl ?? getApiBaseUrl());
+  const url = buildApiUrl(
+    "/api/auth/me",
+    undefined,
+    options.baseUrl ?? getApiBaseUrl(),
+  );
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 6_000);
+  const timer = setTimeout(
+    () => controller.abort(),
+    options.timeoutMs ?? 30_000,
+  );
   const headers: Record<string, string> = { Accept: "application/json" };
   const token = getApiToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   try {
-    const response = await (options.fetchImpl ?? fetch)(url, { method: "GET", headers, signal: controller.signal });
+    const response = await (options.fetchImpl ?? fetch)(url, {
+      method: "GET",
+      headers,
+      signal: controller.signal,
+    });
     if (response.status >= 500) {
       throw new ApiError({
         code: `HTTP_${response.status}`,
@@ -107,7 +114,11 @@ export async function pingBackend(
   }
 }
 
-export function buildApiUrl(path: string, query?: Record<string, QueryValue>, baseUrl: string = getApiBaseUrl()): string {
+export function buildApiUrl(
+  path: string,
+  query?: Record<string, QueryValue>,
+  baseUrl: string = getApiBaseUrl(),
+): string {
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
   const params = new URLSearchParams();
   if (query) {
@@ -204,7 +215,10 @@ export async function apiRequest<TResponse, TBody = undefined>(
   }
 
   const url = buildApiUrl(path, query, baseUrl ?? getApiBaseUrl());
-  const headers: Record<string, string> = { Accept: responseType === "text" ? "text/csv, text/plain" : "application/json" };
+  const headers: Record<string, string> = {
+    Accept:
+      responseType === "text" ? "text/csv, text/plain" : "application/json",
+  };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (auth && resolvedToken) headers.Authorization = `Bearer ${resolvedToken}`;
 
@@ -238,11 +252,19 @@ export async function apiRequest<TResponse, TBody = undefined>(
       });
     }
     if (signal?.aborted) {
-      throw new ApiError({ code: "ABORTED", message: "Request cancelled.", kind: "aborted" });
+      throw new ApiError({
+        code: "ABORTED",
+        message: "Request cancelled.",
+        kind: "aborted",
+      });
     }
     // Some environments (and our mocks) throw AbortError when fetch is aborted for other reasons.
     if (isAbortError(error) && !isBrowserOffline()) {
-      throw new ApiError({ code: "NETWORK", message: "The connection was interrupted. Try again.", kind: "offline" });
+      throw new ApiError({
+        code: "NETWORK",
+        message: "The connection was interrupted. Try again.",
+        kind: "offline",
+      });
     }
     throw new ApiError({
       code: isBrowserOffline() ? "OFFLINE" : "NETWORK",
@@ -258,7 +280,10 @@ export async function apiRequest<TResponse, TBody = undefined>(
 
   // 5. HTTP errors → ApiError built from the backend's error payload.
   if (!response.ok) {
-    throw apiErrorFromPayload(response.status, await readErrorPayload(response));
+    throw apiErrorFromPayload(
+      response.status,
+      await readErrorPayload(response),
+    );
   }
 
   // 6. Decode.
