@@ -7,12 +7,23 @@ import { PendingTray } from "./pending-tray";
 import { Button, Toggle, buttonClass, cx } from "./ui";
 import { buildUnsyncedBackup } from "@/lib/csv";
 import { downloadTextFile } from "@/lib/download";
-import { formatDateTime, formatRelativeAge, HOUR_MS, isOlderThan } from "@/lib/time";
+import {
+  formatDateTime,
+  formatRelativeAge,
+  HOUR_MS,
+  isOlderThan,
+} from "@/lib/time";
 import { usePos } from "@/state/pos-store";
 import { useOptionalSession } from "@/state/session";
 
 /** "Updated 12 minutes ago" line that re-renders each minute while open. */
-function FreshnessLine({ lastPullAt, serverMode }: { lastPullAt: string | null | undefined; serverMode?: boolean }) {
+function FreshnessLine({
+  lastPullAt,
+  serverMode,
+}: {
+  lastPullAt: string | null | undefined;
+  serverMode?: boolean;
+}) {
   const [, setTick] = useState(0);
   useEffect(() => {
     const timer = window.setInterval(() => setTick((n) => n + 1), 60_000);
@@ -34,11 +45,17 @@ function FreshnessLine({ lastPullAt, serverMode }: { lastPullAt: string | null |
     <div className="mt-2">
       <p className="text-xs font-bold text-ink">
         Data updated {formatRelativeAge(lastPullAt)}
-        <span className="ml-1 font-semibold text-muted">({formatDateTime(lastPullAt)})</span>
+        <span className="ml-1 font-semibold text-muted">
+          ({formatDateTime(lastPullAt)})
+        </span>
       </p>
       {stale ? (
-        <p className="mt-1 rounded-[10px] border border-amber/50 bg-amber-wash px-2.5 py-1.5 text-[11px] font-semibold leading-snug text-amber-ink" role="status">
-          This data is over an hour old. Stock shown is the last known figure — refresh when the connection is back.
+        <p
+          className="mt-1 rounded-[10px] border border-amber/50 bg-amber-wash px-2.5 py-1.5 text-[11px] font-semibold leading-snug text-amber-ink"
+          role="status"
+        >
+          This data is over an hour old. Stock shown is the last known figure —
+          refresh when the connection is back.
         </p>
       ) : null}
     </div>
@@ -52,7 +69,8 @@ function usePopover<T extends HTMLElement>() {
   useEffect(() => {
     if (!open) return;
     const onDown = (event: PointerEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+      if (ref.current && !ref.current.contains(event.target as Node))
+        setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
@@ -93,18 +111,25 @@ export function StatusBar() {
   const [branchError, setBranchError] = useState<string | null>(null);
   const [trayOpen, setTrayOpen] = useState(false);
 
-  const activeBranch = state.branches.find((b) => b.id === state.activeBranchId) ?? state.branches[0];
+  const activeBranch =
+    state.branches.find((b) => b.id === state.activeBranchId) ??
+    state.branches[0];
   const openBranches = state.branches.filter((b) => b.open);
   const unsynced = state.sales.filter((sale) => !sale.synced).length;
   const pendingCount = state.intents.filter(
-    (intent) => intent.branchId === state.activeBranchId && intent.status === "pending",
+    (intent) =>
+      intent.branchId === state.activeBranchId && intent.status === "pending",
   ).length;
   const offline = !state.device.online;
   const syncing = state.device.syncing;
 
   const cashierFor = (branchId: string) =>
-    state.staff.find((member) => member.role === "cashier" && member.active && member.branchId === branchId)?.name ??
-    "No cashier bound";
+    state.staff.find(
+      (member) =>
+        member.role === "cashier" &&
+        member.active &&
+        member.branchId === branchId,
+    )?.name ?? "No cashier bound";
 
   const statusLabel = offline ? "Offline" : syncing ? "Syncing…" : "Online";
 
@@ -135,14 +160,26 @@ export function StatusBar() {
               aria-haspopup="menu"
               aria-expanded={branchOpen}
               onClick={() => {
+                if (offline) return;
                 setBranchError(null);
                 setBranchOpen(!branchOpen);
               }}
-              className="inline-flex h-11 max-w-[15rem] items-center gap-2 rounded-full border border-line-strong bg-fresh-coat px-3.5 text-sm font-bold text-ink transition-colors hover:border-ink"
+              className={cx(
+                "inline-flex h-11 max-w-[15rem] items-center gap-2 rounded-full border border-line-strong bg-fresh-coat px-3.5 text-sm font-bold text-ink transition-colors",
+                offline ? "cursor-not-allowed opacity-60" : "hover:border-ink",
+              )}
             >
-              <Icon name="owner" className="size-4 shrink-0 text-enamel-green" />
-              <span className="truncate">{activeBranch?.name ?? "No branch"}</span>
-              <Icon name="chevron-down" className="size-4 shrink-0 text-muted" />
+              <Icon
+                name="owner"
+                className="size-4 shrink-0 text-enamel-green"
+              />
+              <span className="truncate">
+                {activeBranch?.name ?? "No branch"}
+              </span>
+              <Icon
+                name="chevron-down"
+                className="size-4 shrink-0 text-muted"
+              />
             </button>
             {branchOpen ? (
               <div
@@ -178,16 +215,28 @@ export function StatusBar() {
                       <span className="min-w-0">
                         <span className="flex items-center gap-2 text-sm font-bold text-ink">
                           {branch.name}
-                          <span className="font-mono text-[11px] font-semibold text-muted">{branch.code}</span>
+                          <span className="font-mono text-[11px] font-semibold text-muted">
+                            {branch.code}
+                          </span>
                         </span>
-                        <span className="block truncate text-xs text-muted">{cashierFor(branch.id)}</span>
+                        <span className="block truncate text-xs text-muted">
+                          {cashierFor(branch.id)}
+                        </span>
                       </span>
-                      {active ? <Icon name="check" className="size-4 shrink-0 text-enamel-green" /> : null}
+                      {active ? (
+                        <Icon
+                          name="check"
+                          className="size-4 shrink-0 text-enamel-green"
+                        />
+                      ) : null}
                     </button>
                   );
                 })}
                 {branchError ? (
-                  <p className="mx-1 mt-2 rounded-[10px] border border-brick/30 bg-brick-wash px-2.5 py-2 text-xs font-semibold text-brick" role="alert">
+                  <p
+                    className="mx-1 mt-2 rounded-[10px] border border-brick/30 bg-brick-wash px-2.5 py-2 text-xs font-semibold text-brick"
+                    role="alert"
+                  >
                     {branchError}
                   </p>
                 ) : null}
@@ -215,7 +264,10 @@ export function StatusBar() {
                       : "border-line-strong bg-fresh-coat text-ink hover:border-ink",
                 )}
               >
-                <Icon name={offline ? "wifi-off" : "wifi"} className="size-4 shrink-0" />
+                <Icon
+                  name={offline ? "wifi-off" : "wifi"}
+                  className="size-4 shrink-0"
+                />
                 <span>{statusLabel}</span>
                 {unsynced > 0 ? (
                   <span
@@ -225,7 +277,10 @@ export function StatusBar() {
                     )}
                   >
                     {unsynced}
-                    <span className="sr-only"> unsynced {unsynced === 1 ? "sale" : "sales"}</span>
+                    <span className="sr-only">
+                      {" "}
+                      unsynced {unsynced === 1 ? "sale" : "sales"}
+                    </span>
                   </span>
                 ) : null}
               </button>
@@ -240,10 +295,15 @@ export function StatusBar() {
                     <span
                       className={cx(
                         "grid size-10 shrink-0 place-items-center rounded-full",
-                        offline ? "bg-amber text-ink" : "bg-enamel-green/10 text-enamel-green",
+                        offline
+                          ? "bg-amber text-ink"
+                          : "bg-enamel-green/10 text-enamel-green",
                       )}
                     >
-                      <Icon name={offline ? "wifi-off" : "wifi"} className="size-5" />
+                      <Icon
+                        name={offline ? "wifi-off" : "wifi"}
+                        className="size-5"
+                      />
                     </span>
                     <div>
                       <p className="font-display text-base font-extrabold leading-tight text-ink">
@@ -270,21 +330,35 @@ export function StatusBar() {
                       : "Nothing waiting. Every sale here is synced."}
                   </div>
                   <p className="mt-2 text-xs text-muted">
-                    Last sync: {state.device.lastSyncAt ? formatDateTime(state.device.lastSyncAt) : "not yet"}
+                    Last sync:{" "}
+                    {state.device.lastSyncAt
+                      ? formatDateTime(state.device.lastSyncAt)
+                      : "not yet"}
                   </p>
-                  <FreshnessLine lastPullAt={state.device.lastPullAt} serverMode={state.device.serverMode} />
+                  <FreshnessLine
+                    lastPullAt={state.device.lastPullAt}
+                    serverMode={state.device.serverMode}
+                  />
                   {state.device.lastSyncError ? (
-                    <p className="mt-2 rounded-[10px] border border-brick/30 bg-brick-wash px-2.5 py-1.5 text-[11px] font-semibold leading-snug text-brick" role="alert">
+                    <p
+                      className="mt-2 rounded-[10px] border border-brick/30 bg-brick-wash px-2.5 py-1.5 text-[11px] font-semibold leading-snug text-brick"
+                      role="alert"
+                    >
                       {state.device.lastSyncError}
                     </p>
                   ) : null}
 
                   <div className="mt-3 flex items-center justify-between gap-3 rounded-[12px] border border-line bg-plaster/60 px-3 py-2.5">
                     <div>
-                      <p id="offline-sim-label" className="text-sm font-bold text-ink">
+                      <p
+                        id="offline-sim-label"
+                        className="text-sm font-bold text-ink"
+                      >
                         Test offline mode
                       </p>
-                      <p className="text-xs leading-snug text-muted">Pretend the network dropped.</p>
+                      <p className="text-xs leading-snug text-muted">
+                        Pretend the network dropped.
+                      </p>
                     </div>
                     <Toggle
                       checked={state.device.offlineSim}
@@ -321,7 +395,8 @@ export function StatusBar() {
                     </Button>
                   </div>
                   <p className="mt-2 text-[11px] leading-snug text-muted">
-                    Syncing only uploads sales. It never confirms a mobile-money payment — a person always does that.
+                    Syncing only uploads sales. It never confirms a mobile-money
+                    payment — a person always does that.
                   </p>
                 </div>
               ) : null}
@@ -343,7 +418,9 @@ export function StatusBar() {
               <span
                 className={cx(
                   "tnum inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-extrabold",
-                  pendingCount > 0 ? "bg-ink text-plaster" : "bg-ink/8 text-muted",
+                  pendingCount > 0
+                    ? "bg-ink text-plaster"
+                    : "bg-ink/8 text-muted",
                 )}
               >
                 {pendingCount}

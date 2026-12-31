@@ -14,6 +14,11 @@ import {
 } from "@/state/till-sync";
 import { usePosStore } from "@/state/pos-store";
 import { useOptionalSession } from "@/state/session";
+import {
+  fingerprintWorkbookState,
+  loadDirectoryHandle,
+  syncWorkbookToFolder,
+} from "@/lib/offline-workbook";
 
 const FLUSH_DEBOUNCE_MS = 500;
 
@@ -63,6 +68,24 @@ export function TillSyncRuntime() {
     grace?.user?.name ??
     session?.tillDevice?.userName ??
     null;
+
+  const workbookFingerprint = fingerprintWorkbookState(store.getState());
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const dir = await loadDirectoryHandle();
+      if (!dir || cancelled) return;
+      const outcome = await syncWorkbookToFolder(dir, store.getState(), {
+        requestPermission: false,
+      });
+      if (!cancelled && outcome.status === "locked_or_denied") {
+        store.setSyncError(outcome.message);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [store, workbookFingerprint]);
 
   useEffect(() => {
     engine.bindIdentity({ branchId, cashierId, branchName, cashierName });
