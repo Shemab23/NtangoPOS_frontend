@@ -44,7 +44,12 @@ function stockBadge(
   product: PublicPartnerProduct,
   branch: { id: string; name: string } | null,
   branchCount: number,
-): { state: PartnerStockState; label: string; countLabel: string | null; tone: "in" | "out" } {
+): {
+  state: PartnerStockState;
+  label: string;
+  countLabel: string | null;
+  tone: "in" | "out";
+} {
   const state = productStockState(product, branch?.id ?? null);
   if (branch) {
     const entry = product.stockByBranch[branch.id];
@@ -57,18 +62,33 @@ function stockBadge(
         tone: "in",
       };
     }
-    return { state, label: copy.detail.outOfStockHere, countLabel: null, tone: "out" };
+    return {
+      state,
+      label: copy.detail.outOfStockHere,
+      countLabel: null,
+      tone: "out",
+    };
   }
   if (state === "in") {
-    const available = Object.values(product.stockByBranch).filter((entry) => entry.inStock).length;
+    const available = Object.values(product.stockByBranch).filter(
+      (entry) => entry.inStock,
+    ).length;
     return {
       state,
       label: copy.detail.inStock,
-      countLabel: branchCount > 0 ? `at ${available} of ${branchCount} ${branchCount === 1 ? "branch" : "branches"}` : null,
+      countLabel:
+        branchCount > 0
+          ? `at ${available} of ${branchCount} ${branchCount === 1 ? "branch" : "branches"}`
+          : null,
       tone: "in",
     };
   }
-  return { state, label: copy.detail.outOfStock, countLabel: null, tone: "out" };
+  return {
+    state,
+    label: copy.detail.outOfStock,
+    countLabel: null,
+    tone: "out",
+  };
 }
 
 function ProductCard({
@@ -85,7 +105,10 @@ function ProductCard({
   // the header still offers the shop-wide WhatsApp / call actions.
   const whatsapp =
     partner.acceptsOnlineOrders && partner.phone && badge.tone === "in"
-      ? whatsappOrderLink(partner.phone, copy.whatsappOrderMessage(partner.name, product.name))
+      ? whatsappOrderLink(
+          partner.phone,
+          copy.whatsappOrderMessage(partner.name, product.name),
+        )
       : null;
 
   return (
@@ -100,10 +123,15 @@ function ProductCard({
         <span
           className={cx(
             "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-extrabold leading-none",
-            badge.tone === "in" ? "bg-enamel-100 text-enamel-800" : "bg-ink/5 text-ink/60",
+            badge.tone === "in"
+              ? "bg-enamel-100 text-enamel-800"
+              : "bg-ink/5 text-ink/60",
           )}
         >
-          <Icon name={badge.tone === "in" ? "check" : "close"} className="size-3.5" />
+          <Icon
+            name={badge.tone === "in" ? "check" : "close"}
+            className="size-3.5"
+          />
           {badge.label}
         </span>
       </div>
@@ -118,15 +146,25 @@ function ProductCard({
       <div className="mt-3 flex items-end justify-between gap-3">
         <p className="font-display text-[26px] font-extrabold leading-none tracking-[-0.03em] text-ink">
           {formatRwf(product.priceRwf)}
-          <span className="ml-1 font-body text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted">RWF</span>
+          <span className="ml-1 font-body text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted">
+            RWF
+          </span>
         </p>
-        <p className="text-xs font-bold text-muted">{copy.detail.perUnit(product.unitLabel)}</p>
+        <p className="text-xs font-bold text-muted">
+          {copy.detail.perUnit(product.unitLabel)}
+        </p>
       </div>
 
-      {badge.countLabel ? <p className="mt-2 text-xs font-semibold text-muted">{badge.countLabel}</p> : null}
+      {badge.countLabel ? (
+        <p className="mt-2 text-xs font-semibold text-muted">
+          {badge.countLabel}
+        </p>
+      ) : null}
 
       <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-        <span className="text-[11px] font-semibold text-muted">{copy.detail.priceLabel}</span>
+        <span className="text-[11px] font-semibold text-muted">
+          {copy.detail.priceLabel}
+        </span>
         {whatsapp ? (
           <a
             href={whatsapp}
@@ -157,7 +195,10 @@ export function PartnerHeader({ partner }: { partner: PublicPartnerDetail }) {
 
   return (
     <header className="relative overflow-hidden rounded-[24px] bg-enamel-900 p-6 text-plaster sm:p-8">
-      <div aria-hidden="true" className="absolute -right-16 -top-20 size-64 rounded-full bg-enamel-700/45 blur-3xl" />
+      <div
+        aria-hidden="true"
+        className="absolute -right-16 -top-20 size-64 rounded-full bg-enamel-700/45 blur-3xl"
+      />
       <div className="relative flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <div className="flex items-start gap-4">
@@ -168,7 +209,9 @@ export function PartnerHeader({ partner }: { partner: PublicPartnerDetail }) {
               {initialsFor(partner.name)}
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-amber-300">{copy.eyebrow}</p>
+              <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-amber-300">
+                {copy.eyebrow}
+              </p>
               <h1 className="mt-1 font-display text-3xl font-extrabold leading-[0.98] tracking-[-0.03em] sm:text-4xl">
                 {partner.name}
               </h1>
@@ -191,11 +234,18 @@ export function PartnerHeader({ partner }: { partner: PublicPartnerDetail }) {
             <span
               className={cx(
                 "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold",
-                partner.acceptsOnlineOrders ? "bg-amber text-ink" : "border border-plaster/20 bg-plaster/10 text-plaster/80",
+                partner.acceptsOnlineOrders
+                  ? "bg-amber text-ink"
+                  : "border border-plaster/20 bg-plaster/10 text-plaster/80",
               )}
             >
-              <Icon name={partner.acceptsOnlineOrders ? "check" : "home"} className="size-3.5" />
-              {partner.acceptsOnlineOrders ? copy.detail.onlineOpen : copy.detail.onlineClosed}
+              <Icon
+                name={partner.acceptsOnlineOrders ? "check" : "home"}
+                className="size-3.5"
+              />
+              {partner.acceptsOnlineOrders
+                ? copy.detail.onlineOpen
+                : copy.detail.onlineClosed}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-plaster/20 bg-plaster/10 px-3 py-1.5 text-xs font-extrabold text-plaster/85">
               <Icon name="branch" className="size-3.5" />
@@ -208,7 +258,9 @@ export function PartnerHeader({ partner }: { partner: PublicPartnerDetail }) {
           </div>
 
           <p className="mt-4 max-w-2xl text-sm leading-relaxed text-plaster/75">
-            {partner.acceptsOnlineOrders ? copy.detail.onlineOpenNote : copy.detail.onlineClosedNote}
+            {partner.acceptsOnlineOrders
+              ? copy.detail.onlineOpenNote
+              : copy.detail.onlineClosedNote}
           </p>
         </div>
 
@@ -231,7 +283,14 @@ export function PartnerHeader({ partner }: { partner: PublicPartnerDetail }) {
             )
           ) : null}
           {tel ? (
-            <a href={tel} className={buttonClass("secondary", "lg", "overlay-glass border-plaster/30")}>
+            <a
+              href={tel}
+              className={buttonClass(
+                "secondary",
+                "lg",
+                "overlay-glass border-plaster/30",
+              )}
+            >
               <Icon name="phone" className="size-5" />
               {copy.detail.callShop}
             </a>
@@ -248,12 +307,17 @@ export interface PartnerProfileViewProps {
 }
 
 /** Catalogue view (pure): filters + product grid. */
-export function PartnerProfileView({ partner, savedNotice = false }: PartnerProfileViewProps) {
+export function PartnerProfileView({
+  partner,
+  savedNotice = false,
+}: PartnerProfileViewProps) {
   const [branchId, setBranchId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
-  const selectedBranch = branchId ? partner.branches.find((branch) => branch.id === branchId) ?? null : null;
+  const selectedBranch = branchId
+    ? (partner.branches.find((branch) => branch.id === branchId) ?? null)
+    : null;
 
   const availableCategories = useMemo(
     () => categoriesWithStock(partner, partner.products, branchId),
@@ -261,7 +325,8 @@ export function PartnerProfileView({ partner, savedNotice = false }: PartnerProf
   );
 
   const filtered = useMemo(
-    () => filterPartnerProducts(partner.products, { branchId, categoryId, query }),
+    () =>
+      filterPartnerProducts(partner.products, { branchId, categoryId, query }),
     [partner.products, branchId, categoryId, query],
   );
 
@@ -280,7 +345,8 @@ export function PartnerProfileView({ partner, savedNotice = false }: PartnerProf
         <div className="mb-5 flex items-start gap-2.5 rounded-[14px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-snug text-amber-800">
           <Icon name="wifi-off" className="mt-0.5 size-4 shrink-0" />
           <span>
-            <span className="font-extrabold">{copy.offline.title}.</span> {copy.offline.body}
+            <span className="font-extrabold">{copy.offline.title}.</span>{" "}
+            {copy.offline.body}
           </span>
         </div>
       ) : null}
@@ -288,10 +354,15 @@ export function PartnerProfileView({ partner, savedNotice = false }: PartnerProf
       {/* Branch filter */}
       <section aria-labelledby="branch-filter-title" className="mt-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="branch-filter-title" className="text-sm font-extrabold uppercase tracking-[0.1em] text-ink">
+          <h2
+            id="branch-filter-title"
+            className="text-sm font-extrabold uppercase tracking-[0.1em] text-ink"
+          >
             {copy.detail.branchTitle}
           </h2>
-          <p className="text-xs font-semibold text-muted">{copy.detail.branchHint}</p>
+          <p className="text-xs font-semibold text-muted">
+            {copy.detail.branchHint}
+          </p>
         </div>
         <div className="no-scrollbar -mx-1 mt-2.5 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
           <button
@@ -327,7 +398,9 @@ export function PartnerProfileView({ partner, savedNotice = false }: PartnerProf
                 <span
                   className={cx(
                     "rounded-full px-2 py-0.5 text-[11px] font-extrabold",
-                    active ? "bg-plaster/15 text-plaster" : "bg-enamel-100 text-enamel-800",
+                    active
+                      ? "bg-plaster/15 text-plaster"
+                      : "bg-enamel-100 text-enamel-800",
                   )}
                 >
                   {count}
@@ -342,7 +415,10 @@ export function PartnerProfileView({ partner, savedNotice = false }: PartnerProf
       <section aria-labelledby="product-filter-title" className="mt-6">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            <h2 id="product-filter-title" className="text-sm font-extrabold uppercase tracking-[0.1em] text-ink">
+            <h2
+              id="product-filter-title"
+              className="text-sm font-extrabold uppercase tracking-[0.1em] text-ink"
+            >
               {copy.detail.categoryTitle}
             </h2>
             <div className="no-scrollbar -mx-1 mt-2.5 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
@@ -386,7 +462,10 @@ export function PartnerProfileView({ partner, savedNotice = false }: PartnerProf
               {copy.detail.searchLabel}
             </label>
             <div className="relative">
-              <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
+              <Icon
+                name="search"
+                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
+              />
               <input
                 id="in-shop-search"
                 type="search"
@@ -405,15 +484,31 @@ export function PartnerProfileView({ partner, savedNotice = false }: PartnerProf
       <section aria-labelledby="products-title" className="mt-7">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h2 id="products-title" className="font-display text-2xl font-extrabold tracking-[-0.025em] text-ink">
+            <h2
+              id="products-title"
+              className="font-display text-2xl font-extrabold tracking-[-0.025em] text-ink"
+            >
               {copy.detail.productTitle}
             </h2>
-            <p className="mt-1 text-sm font-bold text-enamel-700" aria-live="polite">
+            <p
+              className="mt-1 text-sm font-bold text-enamel-700"
+              aria-live="polite"
+            >
               {selectedBranch
-                ? copy.detail.resultsBranch(filtered.length, selectedBranch.name)
+                ? copy.detail.resultsBranch(
+                    filtered.length,
+                    selectedBranch.name,
+                  )
                 : copy.detail.resultsAll(filtered.length)}
               <span className="ml-2 font-semibold text-muted">
-                · {copy.detail.resultsAll(inStockCount).replace(` ${inStockCount === 1 ? "product" : "products"}`, "")} in stock
+                ·{" "}
+                {copy.detail
+                  .resultsAll(inStockCount)
+                  .replace(
+                    ` ${inStockCount === 1 ? "product" : "products"}`,
+                    "",
+                  )}{" "}
+                in stock
                 {selectedBranch ? "" : " somewhere"}
               </span>
             </p>
@@ -430,33 +525,52 @@ export function PartnerProfileView({ partner, savedNotice = false }: PartnerProf
           ) : null}
         </div>
         {selectedBranch ? (
-          <p className="mt-1.5 text-xs font-semibold text-muted">{copy.detail.filterNote(selectedBranch.name)}</p>
+          <p className="mt-1.5 text-xs font-semibold text-muted">
+            {copy.detail.filterNote(selectedBranch.name)}
+          </p>
         ) : null}
 
         {partner.products.length === 0 ? (
           <div className="mt-5 rounded-[20px] border border-dashed border-line-strong bg-fresh-coat/70 px-5 py-10 text-center">
-            <p className="text-sm font-bold text-ink">{copy.detail.emptyShop}</p>
+            <p className="text-sm font-bold text-ink">
+              {copy.detail.emptyShop}
+            </p>
           </div>
         ) : filtered.length === 0 ? (
           <div className="mt-5 rounded-[20px] border border-dashed border-line-strong bg-fresh-coat/70 px-5 py-10 text-center">
             <span className="mx-auto grid size-12 place-items-center rounded-full bg-ink/5 text-ink/60">
               <Icon name="search" className="size-5" />
             </span>
-            <h3 className="mt-3 font-display text-xl font-extrabold text-ink">{copy.detail.noProducts}</h3>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">{copy.detail.noProductsHint}</p>
-            <button type="button" onClick={clearFilters} className={buttonClass("secondary", "md", "mt-4")}>
+            <h3 className="mt-3 font-display text-xl font-extrabold text-ink">
+              {copy.detail.noProducts}
+            </h3>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
+              {copy.detail.noProductsHint}
+            </p>
+            <button
+              type="button"
+              onClick={clearFilters}
+              className={buttonClass("secondary", "md", "mt-4")}
+            >
               Clear filters
             </button>
           </div>
         ) : (
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((product) => (
-              <ProductCard key={product.id} product={product} partner={partner} branch={selectedBranch} />
+              <ProductCard
+                key={product.id}
+                product={product}
+                partner={partner}
+                branch={selectedBranch}
+              />
             ))}
           </div>
         )}
 
-        <p className="mt-6 text-xs font-semibold text-muted">{copy.detail.updatedNote}</p>
+        <p className="mt-6 text-xs font-semibold text-muted">
+          {copy.detail.updatedNote}
+        </p>
       </section>
     </div>
   );
@@ -465,7 +579,10 @@ export function PartnerProfileView({ partner, savedNotice = false }: PartnerProf
 /** Skeleton for the whole partner profile. */
 export function PartnerProfile_Loading() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8" aria-busy="true">
+    <div
+      className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8"
+      aria-busy="true"
+    >
       <div className="skeleton h-5 w-40 rounded-full" />
       <div className="mt-4 h-[300px] animate-pulse rounded-[24px] bg-enamel-900/90" />
       <div className="mt-7 flex gap-2">
@@ -475,7 +592,10 @@ export function PartnerProfile_Loading() {
       </div>
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2, 3, 4, 5].map((index) => (
-          <div key={index} className="rounded-[20px] border border-line bg-fresh-coat p-5">
+          <div
+            key={index}
+            className="rounded-[20px] border border-line bg-fresh-coat p-5"
+          >
             <div className="flex items-start justify-between">
               <div className="skeleton size-11 rounded-[13px]" />
               <div className="skeleton h-7 w-24 rounded-full" />
@@ -500,11 +620,19 @@ export function PartnerProfile_Offline({ onRetry }: { onRetry?: () => void }) {
         <span className="mx-auto grid size-12 place-items-center rounded-full bg-amber-100 text-amber-800">
           <Icon name="wifi-off" className="size-5" />
         </span>
-        <h2 className="mt-3 font-display text-xl font-extrabold text-ink">{copy.offline.noCache}</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink/70">{copy.offline.body}</p>
+        <h2 className="mt-3 font-display text-xl font-extrabold text-ink">
+          {copy.offline.noCache}
+        </h2>
+        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink/70">
+          {copy.offline.body}
+        </p>
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           {onRetry ? (
-            <button type="button" onClick={onRetry} className={buttonClass("primary", "md")}>
+            <button
+              type="button"
+              onClick={onRetry}
+              className={buttonClass("primary", "md")}
+            >
               <Icon name="refresh" className="size-4" />
               {copy.offline.retry}
             </button>
@@ -538,7 +666,11 @@ export function PartnerProfile_Error({
         </p>
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           {!notFound && onRetry ? (
-            <button type="button" onClick={onRetry} className={buttonClass("primary", "md")}>
+            <button
+              type="button"
+              onClick={onRetry}
+              className={buttonClass("primary", "md")}
+            >
               <Icon name="refresh" className="size-4" />
               {copy.errors.retry}
             </button>
@@ -552,28 +684,35 @@ export function PartnerProfile_Error({
   );
 }
 
-export function PartnerProfile({ slug }: { slug: string }) {
+export function PartnerProfile({
+  slug,
+  initialPartner = null,
+}: {
+  slug: string;
+  initialPartner?: PublicPartnerDetail | null;
+}) {
   const query = usePartner(slug);
+  const partner = query.data ?? initialPartner;
 
-  if (query.status === "loading") return <PartnerProfile_Loading />;
+  if (!partner && query.status === "loading") return <PartnerProfile_Loading />;
 
-  if (query.status === "success" && query.data) {
+  if (partner && (query.status === "success" || query.status === "loading")) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         <BackLink />
-        <PartnerHeader partner={query.data} />
-        <PartnerProfileView partner={query.data} />
+        <PartnerHeader partner={partner} />
+        <PartnerProfileView partner={partner} />
       </div>
     );
   }
 
   if (query.status === "offline") {
-    if (query.data) {
+    if (partner) {
       return (
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
           <BackLink />
-          <PartnerHeader partner={query.data} />
-          <PartnerProfileView partner={query.data} savedNotice />
+          <PartnerHeader partner={partner} />
+          <PartnerProfileView partner={partner} savedNotice />
         </div>
       );
     }
@@ -587,13 +726,17 @@ export function PartnerProfile({ slug }: { slug: string }) {
     );
   }
 
-  const notFound = query.error?.status === 404 || query.error?.code === "NOT_FOUND";
+  const notFound =
+    query.error?.status === 404 || query.error?.code === "NOT_FOUND";
   return (
     <>
       <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
         <BackLink />
       </div>
-      <PartnerProfile_Error kind={notFound ? "not_found" : "error"} onRetry={query.refetch} />
+      <PartnerProfile_Error
+        kind={notFound ? "not_found" : "error"}
+        onRetry={query.refetch}
+      />
     </>
   );
 }

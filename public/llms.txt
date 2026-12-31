@@ -1,0 +1,18 @@
+# NtangoPOS
+
+> Offline-first point-of-sale (POS) progressive web app built for retail shops in Kigali and across Rwanda.
+
+## Core Capabilities
+- **Offline-First Selling**: Cashiers ring up cash and Mobile Money USSD QR sales even when internet connectivity drops; queued sales sync automatically when connection returns.
+- **Rwandan USSD QR Checkout**: Displays merchant/phone USSD templates (MTN MoMo, Airtel Money, BK Pay) with recipient account names, QR codes, automatic round-up to the next 100 RWF, and human confirmation.
+- **Multi-Branch & Staff PINs**: Branch-scoped stock levels, cashier 4–6 digit PIN login, stock restocks/adjustments, CSV accounting exports, and offline Excel workbook sync (`ntangopos-offline.xlsx`).
+- **Thermal & Browser Receipts**: Prints 58mm/80mm receipts with shop branding, phone, address, and TIN.
+
+## Public Pages
+- [Home](https://ntangopos.rw): Product overview, features, onboarding steps, and Kigali setup contact.
+- [Partner Shops Directory](https://ntangopos.rw): Public directory of Rwandan partner shops using NtangoPOS with live shelf prices in RWF and WhatsApp/phone ordering options.
+
+## Contact & Onboarding
+- Location: Kigali, Rwanda
+- Email: hello@ntangopos.rw
+- Phone / WhatsApp: +250 788 000 000

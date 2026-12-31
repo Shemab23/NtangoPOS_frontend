@@ -4,6 +4,7 @@ import { OwnerClient } from "@/components/owner/owner-client";
 
 export const metadata: Metadata = {
   title: "Owner desk",
+  robots: { index: false, follow: false },
 };
 
 export default async function OwnerPage({
