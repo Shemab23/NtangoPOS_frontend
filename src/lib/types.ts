@@ -259,6 +259,25 @@ export interface DeviceState {
   offlineSim: boolean;
   lastSyncAt: string | null;
   syncing: boolean;
+  /** Last successful delta pull (the "Updated 12 minutes ago" timestamp). */
+  lastPullAt?: string | null;
+  /** Last successful outbox push confirmation. */
+  lastPushAt?: string | null;
+  /** Human-readable message from the last failed sync, cleared on success. */
+  lastSyncError?: string | null;
+  /** True once this till is driven by a signed-in backend session + pull. */
+  serverMode?: boolean;
+}
+
+/**
+ * Last-known stock for one branch, in the UI's milli-unit scale
+ * (1 kg / 1 pc = 1000). Pulled from the server; offline sales are subtracted
+ * optimistically until the next pull reconciles the authoritative figure.
+ */
+export interface ServerStockSnapshot {
+  branchId: string;
+  levels: Record<string, number>;
+  at: string;
 }
 
 export interface PosState {
@@ -281,6 +300,11 @@ export interface PosState {
   cashierId: string;
   auditLog: AuditEntry[];
   device: DeviceState;
+  /**
+   * Last authoritative branch stock returned by GET /api/sales/sync/pull.
+   * Null while the till runs on the bundled demo snapshot.
+   */
+  serverStock?: ServerStockSnapshot | null;
   /** False until the browser has tried to restore the local snapshot. */
   hydrated: boolean;
 }

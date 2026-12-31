@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { TillScreen } from "@/components/till/till-screen";
+import { TillSyncRuntime } from "@/components/till/till-sync-runtime";
 
 export const metadata: Metadata = {
   title: "Till",
@@ -8,5 +9,10 @@ export const metadata: Metadata = {
 
 /** The till lives at /till (the public marketing home owns "/"). */
 export default function TillPage() {
-  return <TillScreen />;
+  return (
+    <>
+      <TillSyncRuntime />
+      <TillScreen />
+    </>
+  );
 }

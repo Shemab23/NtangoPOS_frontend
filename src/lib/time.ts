@@ -63,3 +63,43 @@ export function shiftDay(day: string, delta: number): string {
 export function lastDays(end: string, count: number): string[] {
   return Array.from({ length: count }, (_, i) => shiftDay(end, i - (count - 1)));
 }
+
+export const MINUTE_MS = 60_000;
+export const HOUR_MS = 60 * MINUTE_MS;
+
+/** Age in milliseconds of an ISO timestamp against `now` (never negative). */
+export function ageMs(iso: string | null | undefined, now: number = Date.now()): number | null {
+  if (!iso) return null;
+  const then = Date.parse(iso);
+  if (!Number.isFinite(then)) return null;
+  return Math.max(0, now - then);
+}
+
+/** True when `iso` is missing or older than `maxAgeMs`. */
+export function isOlderThan(
+  iso: string | null | undefined,
+  maxAgeMs: number,
+  now: number = Date.now(),
+): boolean {
+  const age = ageMs(iso, now);
+  if (age === null) return true;
+  return age > maxAgeMs;
+}
+
+/**
+ * Compact relative age for sync freshness: "just now", "12 minutes ago",
+ * "1 hour ago", "3 hours ago", or the calendar date once it is over a day.
+ */
+export function formatRelativeAge(
+  iso: string | null | undefined,
+  now: number = Date.now(),
+): string {
+  const age = ageMs(iso, now);
+  if (age === null) return "not yet updated";
+  const minutes = Math.floor(age / MINUTE_MS);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  return formatDate(iso as string);
+}

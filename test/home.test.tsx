@@ -5,9 +5,13 @@ import { HomePage } from "@/components/home/home-page";
 import { HomeContact } from "@/components/home/home-contact";
 import { HomeFeatures } from "@/components/home/home-features";
 import { HomeSteps } from "@/components/home/home-steps";
-import { HomePartnersView, HomePartners_Loading, HomePartners_Offline } from "@/components/home/home-partners";
+import {
+  HomePartnersView,
+  HomePartners_Loading,
+  HomePartners_Offline,
+} from "@/components/home/home-partners";
 import { HomeHero } from "@/components/home/home-hero";
-import { homeContact, homeFeatures, homeSteps } from "@/data/home";
+import { homeContact, homeFeatures, homeHero, homeSteps } from "@/data/home";
 import { partnerSummary } from "./fixtures";
 
 function renderHome(node: React.ReactNode = <HomePage />): string {
@@ -41,7 +45,7 @@ describe("public home page", () => {
     expect(html).toContain("RWF");
     expect(html).toContain("USSD QR ready");
     expect(html).toContain("Offline Ready");
-    expect(html).toContain("hero-placeholder.svg");
+    expect(html).toContain(homeHero.image.srcBetter);
   });
 
   it("lists the four What You Get cards", () => {
@@ -62,7 +66,11 @@ describe("public home page", () => {
 
   it("lists the three How to get started steps", () => {
     expect(html).toContain("How to get started");
-    for (const title of ["Reach Out", "We Set Up Your Account", "Open &amp; Start Selling"]) {
+    for (const title of [
+      "Reach Out",
+      "We Set Up Your Account",
+      "Open &amp; Start Selling",
+    ]) {
       expect(html).toContain(title);
     }
     expect(homeSteps.items).toHaveLength(3);
@@ -76,20 +84,26 @@ describe("public home page", () => {
 
   it("explains the personal setup and offers WhatsApp, call and email in the contact section", () => {
     expect(html).toContain('id="contact"');
-    expect(html).toContain("Accounts are set up personally for each shop—there is no self-registration.");
+    expect(html).toContain(
+      "Accounts are set up personally for each shop—there is no self-registration.",
+    );
     const whatsapp = `https://wa.me/${homeContact.actions[0]!.href.match(/\d+/)?.[0]}?text=${encodeURIComponent("Hi, I want to set up NtangoPOS for my shop")}`;
     expect(html).toContain(whatsapp.replace(/&/g, "&amp;"));
     // escaped attribute form
-    expect(html).toContain("https://wa.me/250788000000?text=Hi%2C%20I%20want%20to%20set%20up%20NtangoPOS%20for%20my%20shop");
+    expect(html).toContain(
+      "https://wa.me/250788000000?text=Hi%2C%20I%20want%20to%20set%20up%20NtangoPOS%20for%20my%20shop",
+    );
     expect(html).toContain('href="tel:+250788000000"');
     expect(html).toContain('href="mailto:hello@ntangopos.rw');
-    expect(html).toContain("contact-placeholder.svg");
+    expect(html).toContain(homeHero.image.srcBetter);
   });
 
   it("has the footer with the brand line and the Owner / Cashier Login link", () => {
     expect(html).toContain("Kigali, Rwanda");
     expect(html).toContain("Owner / Cashier Login");
-    expect(html).toContain("point-of-sale receipt, not an EBM/EIS fiscal invoice");
+    expect(html).toContain(
+      "point-of-sale receipt, not an EBM/EIS fiscal invoice",
+    );
   });
 
   it("does not render the old local till on the marketing home", () => {
@@ -100,26 +114,38 @@ describe("public home page", () => {
 
 describe("home sections render on their own (actual + loading + offline)", () => {
   it("hero, features, steps and contact are self-contained", () => {
-    expect(renderToStaticMarkup(<HomeHero />)).toContain("Keep selling even when the internet drops.");
-    expect(renderToStaticMarkup(<HomeFeatures />)).toContain("Works Offline First");
+    expect(renderToStaticMarkup(<HomeHero />)).toContain(
+      "Keep selling even when the internet drops.",
+    );
+    expect(renderToStaticMarkup(<HomeFeatures />)).toContain(
+      "Works Offline First",
+    );
     expect(renderToStaticMarkup(<HomeSteps />)).toContain("Reach Out");
     expect(renderToStaticMarkup(<HomeContact />)).toContain(homeContact.notice);
   });
 
   it("partner band shows live shops, loading skeletons and an offline notice", () => {
-    const view = renderToStaticMarkup(<HomePartnersView partners={[partnerSummary]} />);
+    const view = renderToStaticMarkup(
+      <HomePartnersView partners={[partnerSummary]} />,
+    );
     expect(view).toContain("ANME Trading Group (Demo)");
     expect(view).toContain("Online orders open");
     expect(view).toContain('href="/partners/anme-trading-demo"');
-    expect(renderToStaticMarkup(<HomePartnersView partners={[]} />)).toContain("No partner shops are listed yet");
+    expect(renderToStaticMarkup(<HomePartnersView partners={[]} />)).toContain(
+      "No partner shops are listed yet",
+    );
 
     const loading = renderToStaticMarkup(<HomePartners_Loading />);
     expect(loading).toContain('aria-busy="true"');
     expect(loading).toContain("Browse partner shops");
 
-    const offline = renderToStaticMarkup(<HomePartners_Offline partners={[partnerSummary]} />);
+    const offline = renderToStaticMarkup(
+      <HomePartners_Offline partners={[partnerSummary]} />,
+    );
     expect(offline).toContain("Live shop stock needs a connection.");
     expect(offline).toContain("ANME Trading Group (Demo)");
-    expect(renderToStaticMarkup(<HomePartners_Offline />)).toContain('href="/partners"');
+    expect(renderToStaticMarkup(<HomePartners_Offline />)).toContain(
+      'href="/partners"',
+    );
   });
 });

@@ -16,6 +16,7 @@ export interface HomeAction {
 
 export interface HomeImage {
   src: string;
+  srcBetter: string;
   alt: string;
   /** Final file name the design was composed for (see IMAGE_PROMPTS.md). */
   suggestedFile: string;
@@ -43,13 +44,20 @@ export const homeHero = {
   subheadline:
     "A fast, offline-first POS for Rwandan shops. Ring up cash and USSD QR sales on any Android tablet or phone, track stock across branches, and print clean receipts.",
   primaryAction: { label: "Log In to Your Shop", href: "/login" } as HomeAction,
-  secondaryAction: { label: "Contact to Get Set Up", href: "#contact", external: true } as HomeAction,
+  secondaryAction: {
+    label: "Contact to Get Set Up",
+    href: "#contact",
+    external: true,
+  } as HomeAction,
   image: {
     src: "/images/home/hero-placeholder.svg",
+    srcBetter:
+      "https://pub-f8f956d122264a638957943a6b0d48d5.r2.dev/test/hero-counter.webp",
     alt: "A shopkeeper at a bright neighbourhood shop counter ringing up a sale on a tablet",
-    suggestedFile: "hero-counter.jpg",
+    suggestedFile: "hero-counter.webp",
   } as HomeImage,
-  trustLine: "Works on Android tablets and phones · No special hardware · Cash and Mobile Money",
+  trustLine:
+    "Works on Android tablets and phones · No special hardware · Cash and Mobile Money",
 } as const;
 
 /** The small, honest till preview card floating over the hero image. */
@@ -58,7 +66,12 @@ export const homePreview = {
   shop: "Neighbourhood shop · Kigali",
   saleTitle: "Sale on the till",
   lines: [
-    { id: "line-1", name: "Cassava flour 1 kg", meta: "1 kg × 1,300", amount: "1,300" },
+    {
+      id: "line-1",
+      name: "Cassava flour 1 kg",
+      meta: "1 kg × 1,300",
+      amount: "1,300",
+    },
   ],
   shownTotalLabel: "Total on this sale",
   shownTotal: "1,300",
@@ -72,9 +85,14 @@ export const homePreview = {
   sampleCaption: "Sample sale · 1,300 RWF",
 } as const;
 
-export const homeFeatures: { title: string; subtitle: string; items: readonly HomeFeature[] } = {
+export const homeFeatures: {
+  title: string;
+  subtitle: string;
+  items: readonly HomeFeature[];
+} = {
   title: "What you get",
-  subtitle: "The everyday things a shop needs to keep the queue moving and the books straight.",
+  subtitle:
+    "The everyday things a shop needs to keep the queue moving and the books straight.",
   items: [
     {
       id: "offline",
@@ -107,7 +125,11 @@ export const homeFeatures: { title: string; subtitle: string; items: readonly Ho
   ],
 };
 
-export const homeSteps: { title: string; subtitle: string; items: readonly HomeStep[] } = {
+export const homeSteps: {
+  title: string;
+  subtitle: string;
+  items: readonly HomeStep[];
+} = {
   title: "How to get started",
   subtitle: "Three short steps. We do the setup with you, by hand.",
   items: [
@@ -141,7 +163,8 @@ const WHATSAPP_MESSAGE = "Hi, I want to set up NtangoPOS for my shop";
 export const homeContact = {
   eyebrow: "Get NtangoPOS",
   title: "Set up your shop with us.",
-  notice: "Accounts are set up personally for each shop—there is no self-registration.",
+  notice:
+    "Accounts are set up personally for each shop—there is no self-registration.",
   body: "Tell us your shop name, where the branch is, and how many tills you need. We will set up your workspace and walk you through the first sale.",
   bullets: [
     "Guided setup with your real shop name, branches and staff PINs",
@@ -150,6 +173,8 @@ export const homeContact = {
   ],
   image: {
     src: "/images/home/contact-placeholder.svg",
+    srcBetter:
+      "https://pub-f8f956d122264a638957943a6b0d48d5.r2.dev/test/contact-shopfront.webp",
     alt: "A warmly lit neighbourhood shopfront in Kigali at golden hour with a painted sign",
     suggestedFile: "contact-shopfront.jpg",
   } as HomeImage,
@@ -197,4 +222,7 @@ export const homeFooter = {
 } as const;
 
 /** All home images in one place for preloading / prompt mapping. */
-export const homeImages: readonly HomeImage[] = [homeHero.image, homeContact.image];
+export const homeImages: readonly HomeImage[] = [
+  homeHero.image,
+  homeContact.image,
+];

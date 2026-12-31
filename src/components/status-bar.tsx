@@ -7,9 +7,43 @@ import { PendingTray } from "./pending-tray";
 import { Button, Toggle, buttonClass, cx } from "./ui";
 import { buildUnsyncedBackup } from "@/lib/csv";
 import { downloadTextFile } from "@/lib/download";
-import { formatDateTime } from "@/lib/time";
+import { formatDateTime, formatRelativeAge, HOUR_MS, isOlderThan } from "@/lib/time";
 import { usePos } from "@/state/pos-store";
 import { useOptionalSession } from "@/state/session";
+
+/** "Updated 12 minutes ago" line that re-renders each minute while open. */
+function FreshnessLine({ lastPullAt, serverMode }: { lastPullAt: string | null | undefined; serverMode?: boolean }) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setTick((n) => n + 1), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  if (!lastPullAt) {
+    return (
+      <p className="mt-2 text-xs leading-snug text-muted">
+        {serverMode
+          ? "Waiting for the first refresh from the server."
+          : "No server refresh yet — showing this device's saved sample data."}
+      </p>
+    );
+  }
+
+  const stale = isOlderThan(lastPullAt, HOUR_MS);
+  return (
+    <div className="mt-2">
+      <p className="text-xs font-bold text-ink">
+        Data updated {formatRelativeAge(lastPullAt)}
+        <span className="ml-1 font-semibold text-muted">({formatDateTime(lastPullAt)})</span>
+      </p>
+      {stale ? (
+        <p className="mt-1 rounded-[10px] border border-amber/50 bg-amber-wash px-2.5 py-1.5 text-[11px] font-semibold leading-snug text-amber-ink" role="status">
+          This data is over an hour old. Stock shown is the last known figure — refresh when the connection is back.
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 function usePopover<T extends HTMLElement>() {
   const [open, setOpen] = useState(false);
@@ -238,6 +272,12 @@ export function StatusBar() {
                   <p className="mt-2 text-xs text-muted">
                     Last sync: {state.device.lastSyncAt ? formatDateTime(state.device.lastSyncAt) : "not yet"}
                   </p>
+                  <FreshnessLine lastPullAt={state.device.lastPullAt} serverMode={state.device.serverMode} />
+                  {state.device.lastSyncError ? (
+                    <p className="mt-2 rounded-[10px] border border-brick/30 bg-brick-wash px-2.5 py-1.5 text-[11px] font-semibold leading-snug text-brick" role="alert">
+                      {state.device.lastSyncError}
+                    </p>
+                  ) : null}
 
                   <div className="mt-3 flex items-center justify-between gap-3 rounded-[12px] border border-line bg-plaster/60 px-3 py-2.5">
                     <div>

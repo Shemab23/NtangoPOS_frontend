@@ -28,6 +28,8 @@ import type {
   AuditEntry,
   Branch,
   CartLine,
+  Category,
+  Customer,
   LoyaltyRule,
   PaymentIntent,
   PosState,
@@ -40,11 +42,34 @@ import type {
   TaxGroup,
   UssdChannel,
 } from "@/lib/types";
+import { mergeById } from "@/lib/merge";
 import { isValidChannel, renderUssd } from "@/lib/ussd";
 
 export const STORAGE_KEY = "ntangopos.v1.state";
 
 export type SaleResult = { ok: true; saleId: string } | { ok: false; error: string };
+
+/**
+ * Domain collections produced by mapping a pull response. The sync engine
+ * maps wire DTOs through src/api/mappers.ts and hands the result to
+ * `applyServerData`, keeping the store free of API/wire types.
+ */
+export interface ServerDataInput {
+  branchId: string;
+  cashierId?: string | null;
+  at: string;
+  /** "replace" for the first full pull over the demo seed, "merge" for deltas. */
+  mode: "replace" | "merge";
+  branches: Branch[];
+  staff: Staff[];
+  taxGroups: TaxGroup[];
+  categories: Category[];
+  products: Product[];
+  channels: UssdChannel[];
+  customers: Customer[];
+  /** productId -> last-known stock in milli-units for the pulled branch. */
+  stockMilli: Record<string, number>;
+}
 
 export interface PosStore {
   getState: () => PosState;
@@ -52,6 +77,22 @@ export interface PosStore {
   subscribe: (listener: () => void) => () => void;
   hydrate: () => void;
   resetAll: () => void;
+  // Backend sync bridge (driven by src/state/till-sync.ts)
+  /** Pin the real branch/cashier identity from the session before first pull. */
+  bindServerIdentity: (input: {
+    branchId: string;
+    cashierId: string;
+    cashierName?: string | null;
+    branchName?: string | null;
+  }) => void;
+  /** Replace (first pull) or upsert (delta) server collections + stock. */
+  applyServerData: (input: ServerDataInput) => void;
+  /** Mark device sales as confirmed by the server ids and reconcile stock. */
+  markSalesSynced: (localSaleIds: string[], at: string) => void;
+  setSyncError: (message: string | null) => void;
+  setSyncActivity: (syncing: boolean) => void;
+  /** Register the real sync handler invoked by the "Sync now" button/online. */
+  registerSyncHandler: (handler: (() => void | Promise<void>) | null) => void;
   // Cart
   addToCart: (productId: string, qtyMilli: number) => void;
   setCartQty: (productId: string, qtyMilli: number) => void;
@@ -98,6 +139,13 @@ export interface PosStore {
 export interface PosStoreOptions {
   persist?: boolean;
   simulateNetwork?: boolean;
+  /**
+   * When true the built-in simulated sync is disabled and `syncNow` delegates
+   * to the handler registered by the real backend sync engine
+   * (src/state/till-sync.ts). Defaults to false so the local-store unit tests
+   * keep exercising the original reconnect simulation.
+   */
+  remoteSync?: boolean;
 }
 
 let idCounter = 0;
@@ -122,10 +170,12 @@ function safeUpper(value: string): string {
 export function createPosStore(initialState: PosState, options: PosStoreOptions = {}): PosStore {
   const persistEnabled = options.persist ?? false;
   const simulateNetwork = options.simulateNetwork ?? true;
+  const remoteSync = options.remoteSync ?? false;
 
   let state: PosState = initialState;
   let browserOnline = true;
   let syncTimer: ReturnType<typeof setTimeout> | null = null;
+  let syncHandler: (() => void | Promise<void>) | null = null;
   const listeners = new Set<() => void>();
 
   function emit() {
@@ -276,6 +326,12 @@ export function createPosStore(initialState: PosState, options: PosStoreOptions 
   }
 
   function syncNow() {
+    // Real backend sync is owned by the till sync engine; the store only
+    // bridges the "Sync now" button / reconnect event to it.
+    if (remoteSync) {
+      if (syncHandler) void syncHandler();
+      return;
+    }
     if (!state.device.online) return;
     if (state.device.syncing) return;
     const hasUnsynced = state.sales.some((sale) => !sale.synced);
@@ -319,8 +375,138 @@ export function createPosStore(initialState: PosState, options: PosStoreOptions 
     if (online && !state.device.offlineSim) syncNow();
   }
 
+  // ---------------------------------------------------------------- backend sync bridge
+
+  function registerSyncHandler(handler: (() => void | Promise<void>) | null) {
+    syncHandler = handler;
+  }
+
+  function bindServerIdentity(input: {
+    branchId: string;
+    cashierId: string;
+    cashierName?: string | null;
+    branchName?: string | null;
+  }) {
+    update((s) => {
+      let branches = s.branches;
+      if (!branches.some((branch) => branch.id === input.branchId)) {
+        // Minimal stub so the till can sell with the real UUID branch before
+        // the first pull replaces it with the server record.
+        const stub: Branch = {
+          id: input.branchId,
+          name: input.branchName?.trim() || "Branch",
+          code: "BR",
+          address: "",
+          open: true,
+        };
+        branches = [...branches, stub];
+      }
+      let staff = s.staff;
+      if (!staff.some((member) => member.id === input.cashierId)) {
+        const stub: Staff = {
+          id: input.cashierId,
+          name: input.cashierName?.trim() || "Cashier",
+          role: "cashier",
+          branchId: input.branchId,
+          pin: null,
+          active: true,
+        };
+        staff = [...staff, stub];
+      }
+      return {
+        ...s,
+        branches,
+        staff,
+        activeBranchId: input.branchId,
+        cashierId: input.cashierId,
+        device: { ...s.device, serverMode: true },
+      };
+    });
+  }
+
+  function applyServerData(input: ServerDataInput) {
+    update((s) => {
+      const merge = input.mode === "merge";
+      const branches = merge ? mergeById(s.branches, input.branches) : input.branches;
+      const staff = merge ? mergeById(s.staff, input.staff) : input.staff;
+      const taxGroups = merge ? mergeById(s.taxGroups, input.taxGroups) : input.taxGroups;
+      const categories = merge ? mergeById(s.categories, input.categories) : input.categories;
+      const products = merge ? mergeById(s.products, input.products) : input.products;
+      const channels = merge ? mergeById(s.channels, input.channels) : input.channels;
+      const customers = merge ? mergeById(s.customers, input.customers) : input.customers;
+      const activeBranchId = branches.some((branch) => branch.id === input.branchId)
+        ? input.branchId
+        : s.activeBranchId;
+      const cashierId =
+        input.cashierId && staff.some((member) => member.id === input.cashierId)
+          ? input.cashierId
+          : s.cashierId;
+      return {
+        ...s,
+        branches,
+        staff,
+        taxGroups,
+        categories,
+        products,
+        channels,
+        customers,
+        activeBranchId,
+        cashierId,
+        serverStock: { branchId: input.branchId, levels: input.stockMilli, at: input.at },
+        device: {
+          ...s.device,
+          serverMode: true,
+          lastPullAt: input.at,
+          lastSyncAt: input.at,
+          lastSyncError: null,
+          syncing: false,
+        },
+      };
+    });
+  }
+
+  function markSalesSynced(localSaleIds: string[], at: string) {
+    if (localSaleIds.length === 0) return;
+    const confirmed = new Set(localSaleIds);
+    update((s) => {
+      const sales = s.sales.map((sale) =>
+        confirmed.has(sale.id) ? { ...sale, synced: true } : sale,
+      );
+      // Keep the till stock figure correct in the window before the next pull:
+      // the server now knows these sales, so fold their quantities into the
+      // last-known snapshot instead of subtracting them as pending anymore.
+      let serverStock = s.serverStock ?? null;
+      if (serverStock) {
+        const levels = { ...serverStock.levels };
+        for (const sale of s.sales) {
+          if (!confirmed.has(sale.id) || sale.branchId !== serverStock.branchId) continue;
+          for (const line of sale.lines) {
+            levels[line.productId] = (levels[line.productId] ?? 0) - line.qtyMilli;
+          }
+        }
+        serverStock = { ...serverStock, levels, at };
+      }
+      return {
+        ...s,
+        sales,
+        serverStock,
+        device: { ...s.device, lastPushAt: at, lastSyncAt: at, lastSyncError: null },
+      };
+    });
+  }
+
+  function setSyncError(message: string | null) {
+    update((s) => ({ ...s, device: { ...s.device, lastSyncError: message } }));
+  }
+
+  function setSyncActivity(syncing: boolean) {
+    if (state.device.syncing === syncing) return;
+    update((s) => ({ ...s, device: { ...s.device, syncing } }));
+  }
+
   function resetAll() {
     stopSyncTimer();
+    syncHandler = null;
     if (persistEnabled && typeof window !== "undefined") {
       try {
         window.localStorage.removeItem(STORAGE_KEY);
@@ -1012,6 +1198,12 @@ export function createPosStore(initialState: PosState, options: PosStoreOptions 
     },
     hydrate,
     resetAll,
+    bindServerIdentity,
+    applyServerData,
+    markSalesSynced,
+    setSyncError,
+    setSyncActivity,
+    registerSyncHandler,
     addToCart,
     setCartQty,
     stepCartQty,
@@ -1043,10 +1235,16 @@ export function createPosStore(initialState: PosState, options: PosStoreOptions 
   };
 }
 
-/** Default browser store: persists the working snapshot and simulates reconnect sync. */
+/**
+ * Default browser store: persists the working snapshot. Real backend sync is
+ * driven by the till sync engine (src/state/till-sync.ts) through the handler
+ * bridge, so the store's old timer-based "mark everything synced" simulation
+ * is disabled here. Unit tests build their own store with the simulation on.
+ */
 export const defaultPosStore = createPosStore(createSeedState(), {
   persist: true,
-  simulateNetwork: true,
+  simulateNetwork: false,
+  remoteSync: true,
 });
 
 const PosStoreContext = createContext<PosStore | null>(null);

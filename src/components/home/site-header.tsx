@@ -7,8 +7,12 @@ import { Icon } from "@/components/icons";
 import { buttonClass, cx } from "@/components/ui";
 import { navbar } from "@/data/navbar";
 
-function linkClass(variant: "link" | "ghost" | "primary", block: boolean): string {
-  if (variant === "primary") return buttonClass("primary", "md", block ? "w-full" : undefined);
+function linkClass(
+  variant: "link" | "ghost" | "primary",
+  block: boolean,
+): string {
+  if (variant === "primary")
+    return buttonClass("primary", "md", block ? "w-full" : undefined);
   if (variant === "ghost") {
     return cx(
       "inline-flex h-11 items-center justify-center rounded-full px-4 text-[15px] font-bold text-ink transition-colors hover:bg-ink/5",
@@ -65,16 +69,24 @@ export function SiteHeader() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-plaster/90 backdrop-blur supports-[backdrop-filter]:bg-plaster/80">
+    <header className="sticky top-0 z-40 border-b border-line/70 bg-plaster/90 backdrop-blur supports-[backdrop-filter]:bg-plaster/80 ">
       <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <Brand />
-
         <nav aria-label="Main" className="hidden items-center gap-1.5 sm:flex">
-          <NavLink href="/partners" external={false} className={linkClass("link", false)}>
+          <NavLink
+            href="/partners"
+            external={false}
+            className={linkClass("link", false)}
+          >
             Partner shops
           </NavLink>
           {navbar.links.map((link) => (
-            <NavLink key={link.id} href={link.href} external={link.external} className={linkClass(link.variant, false)}>
+            <NavLink
+              key={link.id}
+              href={link.href}
+              external={link.external}
+              className={linkClass(link.variant, false)}
+            >
               {link.label}
             </NavLink>
           ))}

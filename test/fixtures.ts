@@ -4,6 +4,7 @@ import type {
   DailySummaryDto,
   PublicPartnerDetail,
   PublicPartnerSummary,
+  PullResponse,
   StockLevelDto,
   UserDto,
 } from "@/api/schemas";
@@ -183,3 +184,141 @@ export const cashierUsers: UserDto[] = [
     isActive: true,
   },
 ];
+
+// ---------------------------------------------------------------------------
+// Sync pull fixture: a schema-valid GET /api/sales/sync/pull payload for the
+// same demo tenant/branch as IDS. Tests mutate the returned object to model
+// cursors and deltas; every call returns a fresh copy.
+// ---------------------------------------------------------------------------
+
+export const SYNC_IDS = {
+  tenant: IDS.tenant,
+  branch: IDS.branchDowntown,
+  cashier: IDS.cashier,
+  category: IDS.catCleaning,
+  taxExempt: "70707070-7070-4070-8070-707070707070",
+  taxVat: "71717171-7171-4171-8171-717171717171",
+  productPiece: IDS.productSoap,
+  productWeight: IDS.productRice,
+  channelMtn: "80808080-8080-4080-8080-808080808080",
+  customer: "90909090-9090-4090-8090-909090909090",
+} as const;
+
+export function makePullResponse(): PullResponse {
+  return {
+    nextCursor: 100,
+    changes: {
+      branches: [
+        {
+          id: SYNC_IDS.branch,
+          tenantId: SYNC_IDS.tenant,
+          name: "Downtown HQ",
+          location: "KN 3 Rd",
+          status: "active",
+        },
+      ],
+      users: [
+        {
+          id: SYNC_IDS.cashier,
+          branchId: SYNC_IDS.branch,
+          name: "Aline Uwase",
+          role: "cashier",
+          isActive: true,
+        },
+      ],
+      taxGroups: [
+        {
+          id: SYNC_IDS.taxExempt,
+          tenantId: SYNC_IDS.tenant,
+          name: "Exempt",
+          ratePercent: 0,
+          mode: "inclusive",
+          isDefault: true,
+        },
+        {
+          id: SYNC_IDS.taxVat,
+          tenantId: SYNC_IDS.tenant,
+          name: "VAT 18%",
+          ratePercent: 18,
+          mode: "inclusive",
+          isDefault: false,
+        },
+      ],
+      categories: [
+        { id: SYNC_IDS.category, tenantId: SYNC_IDS.tenant, name: "Household" },
+      ],
+      products: [
+        {
+          id: SYNC_IDS.productPiece,
+          tenantId: SYNC_IDS.tenant,
+          categoryId: SYNC_IDS.category,
+          taxGroupId: SYNC_IDS.taxExempt,
+          sku: "SOAP-1",
+          name: "Bar soap",
+          unitLabel: "bar",
+          allowFractional: false,
+          priceRwf: 1000,
+          costRwf: 800,
+          lowStockThreshold: 5,
+          isActive: true,
+        },
+        {
+          id: SYNC_IDS.productWeight,
+          tenantId: SYNC_IDS.tenant,
+          categoryId: SYNC_IDS.category,
+          taxGroupId: SYNC_IDS.taxExempt,
+          sku: "RICE-1",
+          name: "Rice 1 kg",
+          unitLabel: "kg",
+          allowFractional: true,
+          priceRwf: 1800,
+          costRwf: 1500,
+          lowStockThreshold: 10,
+          isActive: true,
+        },
+      ],
+      customers: [
+        {
+          id: SYNC_IDS.customer,
+          tenantId: SYNC_IDS.tenant,
+          name: "Claudine Mukamana",
+          loyaltyScore: 8,
+        },
+      ],
+      ussdChannels: [
+        {
+          id: SYNC_IDS.channelMtn,
+          tenantId: SYNC_IDS.tenant,
+          label: "MTN MoMo",
+          recipientType: "merchant_code",
+          recipientValue: "123456",
+          accountName: "NTANGO STAPLES LTD",
+          ussdTemplate: "*182*8*1*{code}*{amount}#",
+          isActive: true,
+        },
+      ],
+    },
+    branchStockLevels: [
+      {
+        productId: SYNC_IDS.productPiece,
+        sku: "SOAP-1",
+        name: "Bar soap",
+        unitLabel: "bar",
+        priceRwf: 1000,
+        lowStockThreshold: 5,
+        currentStock: 20,
+        isLowStock: false,
+      },
+      {
+        productId: SYNC_IDS.productWeight,
+        sku: "RICE-1",
+        name: "Rice 1 kg",
+        unitLabel: "kg",
+        priceRwf: 1800,
+        lowStockThreshold: 10,
+        currentStock: 12,
+        isLowStock: false,
+      },
+    ],
+  };
+}

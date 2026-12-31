@@ -8,7 +8,7 @@ import { Button, Sheet, cx } from "@/components/ui";
 import { computeCartTotals } from "@/lib/cart";
 import { formatQty, formatRwf, isFractionalUnit } from "@/lib/money";
 import { customerForPricing } from "@/lib/sales";
-import { isLowStock, stockLevelsForBranch } from "@/lib/stock";
+import { isLowStock, tillStockLevels } from "@/lib/stock";
 import type { CartLine, Product } from "@/lib/types";
 import { usePos } from "@/state/pos-store";
 import { CartPanel } from "./cart-panel";
@@ -31,7 +31,7 @@ export function TillScreen() {
   const activeProducts = state.products.filter((product) => product.active);
   const activeBranch = state.branches.find((branch) => branch.id === state.activeBranchId) ?? state.branches[0];
   const cashier = state.staff.find((member) => member.id === state.cashierId);
-  const stock = stockLevelsForBranch(state.stockMovements, state.activeBranchId);
+  const stock = tillStockLevels(state, state.activeBranchId);
   const totals = computeCartTotals(state.cart, {
     loyalty: state.loyalty,
     customer: customerForPricing(state.customers, state.cartCustomer),

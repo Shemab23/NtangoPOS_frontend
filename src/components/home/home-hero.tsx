@@ -16,7 +16,9 @@ function PreviewCard({ className }: { className?: string }) {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">{p.label}</p>
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">
+            {p.label}
+          </p>
           <p className="truncate text-xs font-bold text-ink/80">{p.shop}</p>
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
@@ -25,10 +27,15 @@ function PreviewCard({ className }: { className?: string }) {
               key={badge.id}
               className={cx(
                 "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-extrabold leading-none",
-                badge.tone === "amber" ? "bg-amber-100 text-amber-800" : "bg-enamel-100 text-enamel-700",
+                badge.tone === "amber"
+                  ? "bg-amber-100 text-amber-800"
+                  : "bg-enamel-100 text-enamel-700",
               )}
             >
-              <Icon name={badge.id === "offline" ? "wifi-off" : "qr"} className="size-3" />
+              <Icon
+                name={badge.id === "offline" ? "wifi-off" : "qr"}
+                className="size-3"
+              />
               {badge.label}
             </span>
           ))}
@@ -36,21 +43,32 @@ function PreviewCard({ className }: { className?: string }) {
       </div>
 
       <div className="mt-4 rounded-[14px] border border-line bg-plaster/70 p-3.5">
-        <p className="text-xs font-bold uppercase tracking-[0.08em] text-muted">{p.saleTitle}</p>
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-muted">
+          {p.saleTitle}
+        </p>
         <ul className="mt-2.5 space-y-2">
           {p.lines.map((line) => (
-            <li key={line.id} className="flex items-baseline justify-between gap-3">
+            <li
+              key={line.id}
+              className="flex items-baseline justify-between gap-3"
+            >
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-ink">{line.name}</p>
+                <p className="truncate text-sm font-bold text-ink">
+                  {line.name}
+                </p>
                 <p className="text-xs text-muted">{line.meta}</p>
               </div>
-              <p className="tnum shrink-0 text-sm font-extrabold text-ink">{line.amount}</p>
+              <p className="tnum shrink-0 text-sm font-extrabold text-ink">
+                {line.amount}
+              </p>
             </li>
           ))}
         </ul>
         <div className="mt-3 border-t border-dashed border-line-strong pt-3">
           <div className="flex items-end justify-between gap-3">
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-muted">{p.shownTotalLabel}</p>
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-muted">
+              {p.shownTotalLabel}
+            </p>
             <p className="font-display text-[28px] font-extrabold leading-none tracking-[-0.03em] text-ink">
               {p.shownTotal}
               <span className="ml-1 font-body text-xs font-extrabold uppercase tracking-[0.08em] text-muted">
@@ -63,7 +81,10 @@ function PreviewCard({ className }: { className?: string }) {
       </div>
 
       <div className="mt-3.5 flex items-center justify-between gap-3">
-        <div className="inline-flex rounded-full border border-line bg-plaster p-1" aria-hidden="true">
+        <div
+          className="inline-flex rounded-full border border-line bg-plaster p-1"
+          aria-hidden="true"
+        >
           <span className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-bold text-muted">
             <Icon name="cash" className="size-3.5" />
             {p.paymentRow.cashLabel}
@@ -73,7 +94,9 @@ function PreviewCard({ className }: { className?: string }) {
             {p.paymentRow.ussdLabel}
           </span>
         </div>
-        <p className="text-[11px] font-semibold text-muted">{p.sampleCaption}</p>
+        <p className="text-[11px] font-semibold text-muted">
+          {p.sampleCaption}
+        </p>
       </div>
     </aside>
   );
@@ -85,17 +108,23 @@ export function HomeHero() {
   return (
     <section className="relative isolate overflow-hidden bg-enamel-900 text-plaster">
       <Image
-        src={hero.image.src}
+        src={hero.image.srcBetter ?? hero.image.src}
         alt={hero.image.alt}
         fill
-        priority
+        preload
         unoptimized
         sizes="100vw"
         className="object-cover object-[72%_center]"
       />
       {/* Layered scrims: left-to-right for desktop copy, bottom-up for phone copy. */}
-      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-ink/95 via-ink/70 to-ink/10" />
-      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/20 to-ink/30" />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-gradient-to-r from-ink/95 via-ink/70 to-ink/10 opacity-70"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/20 to-ink/30"
+      />
 
       <div className="relative mx-auto grid max-w-6xl gap-10 px-4 pb-14 pt-14 sm:px-6 sm:pb-20 sm:pt-20 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-center lg:gap-8 lg:pb-28 lg:pt-24">
         <div className="min-w-0">
@@ -113,11 +142,22 @@ export function HomeHero() {
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <Link
               href={hero.primaryAction.href}
-              className={buttonClass("primary", "lg", "bg-enamel-500 hover:bg-enamel-600")}
+              className={buttonClass(
+                "primary",
+                "lg",
+                "bg-enamel-500 hover:bg-enamel-600",
+              )}
             >
               {hero.primaryAction.label}
             </Link>
-            <a href={hero.secondaryAction.href} className={buttonClass("secondary", "lg", "overlay-glass border-plaster/30")}>
+            <a
+              href={hero.secondaryAction.href}
+              className={buttonClass(
+                "secondary",
+                "lg",
+                "overlay-glass border-plaster/30",
+              )}
+            >
               {hero.secondaryAction.label}
             </a>
           </div>
@@ -148,7 +188,10 @@ export function HomeHero() {
 /** Loading variant: same footprint, skeleton bars on the deep enamel ground. */
 export function HomeHero_Loading() {
   return (
-    <section className="relative overflow-hidden bg-enamel-900 text-plaster" aria-busy="true">
+    <section
+      className="relative overflow-hidden bg-enamel-900 text-plaster"
+      aria-busy="true"
+    >
       <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-14 pt-14 sm:px-6 sm:pb-20 sm:pt-20 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-center lg:pb-28 lg:pt-24">
         <div className="flex flex-col gap-4">
           <div className="h-7 w-48 animate-pulse rounded-full bg-plaster/10" />
@@ -199,11 +242,22 @@ export function HomeHero_Offline() {
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <Link
               href={hero.primaryAction.href}
-              className={buttonClass("primary", "lg", "bg-enamel-500 hover:bg-enamel-600")}
+              className={buttonClass(
+                "primary",
+                "lg",
+                "bg-enamel-500 hover:bg-enamel-600",
+              )}
             >
               {hero.primaryAction.label}
             </Link>
-            <a href={hero.secondaryAction.href} className={buttonClass("secondary", "lg", "overlay-glass border-plaster/30")}>
+            <a
+              href={hero.secondaryAction.href}
+              className={buttonClass(
+                "secondary",
+                "lg",
+                "overlay-glass border-plaster/30",
+              )}
+            >
               {hero.secondaryAction.label}
             </a>
           </div>
