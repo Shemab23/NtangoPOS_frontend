@@ -1,6 +1,22 @@
 "use client";
 
 import { useState } from "react";
+import {
+  useBulkAssignTax,
+  useCategories,
+  useCreateCategory,
+  useCreateProduct,
+  useCreateTaxGroup,
+  useDeleteCategory,
+  useDeleteProduct,
+  useDeleteTaxGroup,
+  useProducts,
+  useSetProductActive,
+  useTaxGroups,
+  useUpdateProduct,
+} from "@/api/catalogue";
+import { apiErrorMessage, isOfflineError } from "@/api/errors";
+import type { CategoryDto, ProductDto, TaxGroupDto } from "@/api/schemas";
 import { Icon, ProductGlyph } from "@/components/icons";
 import {
   Badge,
@@ -12,59 +28,102 @@ import {
   cx,
   inputClass,
 } from "@/components/ui";
-import { formatRwf } from "@/lib/money";
-import { UNITS, type GlyphKey, type Product, type TaxGroup, type TaxMode, type Unit } from "@/lib/types";
-import { usePos } from "@/state/pos-store";
-import { OwnerCard, SavedNote } from "./owner-ui";
+import { resolveProductGlyph } from "@/data/product-icons";
+import { formatRwf, isFractionalUnit } from "@/lib/money";
+import { UNITS, type TaxMode } from "@/lib/types";
+import {
+  EmptyPanel,
+  HardDeleteAction,
+  OwnerCard,
+  OwnerQueryBoundary,
+  SavedNote,
+  type OwnerQueryLike,
+} from "./owner-ui";
 
-const GLYPH_CHOICES: Array<{ key: GlyphKey; label: string }> = [
-  { key: "sack", label: "Sack" },
-  { key: "bag", label: "Bag" },
-  { key: "bottle", label: "Bottle" },
-  { key: "cube", label: "Box" },
-  { key: "beans", label: "Beans" },
-  { key: "potato", label: "Potatoes" },
-  { key: "tomato", label: "Tomatoes" },
-  { key: "onion", label: "Onions" },
-  { key: "banana", label: "Bananas" },
-  { key: "eggs", label: "Eggs" },
-  { key: "milk", label: "Milk" },
-  { key: "soap", label: "Soap" },
-  { key: "roll", label: "Paper roll" },
-  { key: "candle", label: "Candle" },
-];
+function formatRate(ratePercent: string | number): string {
+  const rate = Number(ratePercent);
+  return Number.isFinite(rate) ? String(Number(rate.toFixed(2))) : String(ratePercent);
+}
 
-/** Catalogue & tax: products, tax groups and bulk tax assignment. */
+function formatThreshold(value: string | number): string {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? String(Number(numeric.toFixed(3))) : String(value);
+}
+
+function failureMessage(caught: unknown, fallback: string): string {
+  return isOfflineError(caught)
+    ? "You appear to be offline. Reconnect and try again — nothing was saved."
+    : apiErrorMessage(caught, fallback);
+}
+
+/** Catalogue & tax: API-backed products, categories, tax groups and bulk assignment. */
 export function CatalogueSection() {
-  const { state, store } = usePos();
+  const productsQuery = useProducts();
+  const categoriesQuery = useCategories();
+  const taxGroupsQuery = useTaxGroups();
+
+  return (
+    <OwnerQueryBoundary query={productsQuery} title="Catalogue & tax">
+      <CatalogueWorkspace
+        products={productsQuery.data ?? []}
+        categories={categoriesQuery.data ?? []}
+        taxGroups={taxGroupsQuery.data ?? []}
+        categoriesQuery={categoriesQuery}
+        taxGroupsQuery={taxGroupsQuery}
+      />
+    </OwnerQueryBoundary>
+  );
+}
+
+function CatalogueWorkspace({
+  products,
+  categories,
+  taxGroups,
+  categoriesQuery,
+  taxGroupsQuery,
+}: {
+  products: ProductDto[];
+  categories: CategoryDto[];
+  taxGroups: TaxGroupDto[];
+  categoriesQuery: OwnerQueryLike;
+  taxGroupsQuery: OwnerQueryLike;
+}) {
+  const setProductActive = useSetProductActive();
+  const bulkAssignTax = useBulkAssignTax();
+
   const [view, setView] = useState<"products" | "tax">("products");
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<"active" | "archived" | "all">("active");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [bulkTaxId, setBulkTaxId] = useState(state.taxGroups[0]?.id ?? "");
+  const [bulkTaxId, setBulkTaxId] = useState(taxGroups.find((group) => group.isDefault)?.id ?? taxGroups[0]?.id ?? "");
   const [saved, setSaved] = useState<string | null>(null);
   const [bulkError, setBulkError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const [productFormOpen, setProductFormOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [editingProduct, setEditingProduct] = useState<ProductDto | null>(null);
   const [taxFormOpen, setTaxFormOpen] = useState(false);
-  const [editingTax, setEditingTax] = useState<TaxGroup | null>(null);
 
-  const categoryName = (id: string) => state.categories.find((c) => c.id === id)?.name ?? "Uncategorised";
-  const taxFor = (id: string) => state.taxGroups.find((t) => t.id === id);
-  const effectiveBulkTax = state.taxGroups.some((t) => t.id === bulkTaxId)
-    ? bulkTaxId
-    : (state.taxGroups[0]?.id ?? "");
+  const categoryName = (id: string | null | undefined) =>
+    categories.find((category) => category.id === id)?.name ?? "Uncategorised";
+  const taxFor = (id: string | null | undefined) => taxGroups.find((group) => group.id === id);
+  const defaultTaxId = taxGroups.find((group) => group.isDefault)?.id ?? taxGroups[0]?.id ?? "";
+  const effectiveBulkTax = taxGroups.some((group) => group.id === bulkTaxId) ? bulkTaxId : defaultTaxId;
+  const effectiveBulkGroup = taxFor(effectiveBulkTax);
 
   const trimmed = query.trim().toLowerCase();
-  const visibleProducts = state.products.filter((product) => {
-    if (statusFilter === "active" && !product.active) return false;
-    if (statusFilter === "archived" && product.active) return false;
+  const visibleProducts = products.filter((product) => {
+    if (statusFilter === "active" && !product.isActive) return false;
+    if (statusFilter === "archived" && product.isActive) return false;
     if (categoryFilter !== "all" && product.categoryId !== categoryFilter) return false;
     if (trimmed && !product.name.toLowerCase().includes(trimmed)) return false;
     return true;
   });
+
+  const refsUnavailable =
+    (categoriesQuery.data === undefined && categoriesQuery.status !== "loading") ||
+    (taxGroupsQuery.data === undefined && taxGroupsQuery.status !== "loading");
 
   function toggleSelected(productId: string) {
     setBulkError(null);
@@ -73,15 +132,39 @@ export function CatalogueSection() {
     );
   }
 
-  function assignTax() {
-    const result = store.bulkAssignTax(selectedIds, effectiveBulkTax);
-    if (result.ok) {
-      const tax = taxFor(effectiveBulkTax);
-      setSaved(`${selectedIds.length} ${selectedIds.length === 1 ? "product" : "products"} moved to ${tax?.name ?? "tax group"}.`);
+  async function assignTax() {
+    if (selectedIds.length === 0) return;
+    if (!effectiveBulkTax) {
+      setBulkError("Create a tax group first, then assign products to it.");
+      return;
+    }
+    try {
+      const updated = await bulkAssignTax.mutateAsync({
+        taxGroupId: effectiveBulkTax,
+        productIds: selectedIds,
+      });
+      setSaved(
+        `${updated} ${updated === 1 ? "product" : "products"} moved to ${effectiveBulkGroup?.name ?? "tax group"}.`,
+      );
       setSelectedIds([]);
       setBulkError(null);
-    } else {
-      setBulkError(result.error);
+    } catch (caught) {
+      setBulkError(failureMessage(caught, "Could not assign the tax group."));
+    }
+  }
+
+  async function toggleActive(product: ProductDto) {
+    try {
+      await setProductActive.mutateAsync({ id: product.id, active: !product.isActive });
+      setSaved(
+        product.isActive
+          ? `${product.name} archived — it leaves the till but stays on past receipts.`
+          : `${product.name} restored to the till.`,
+      );
+      setActionError(null);
+    } catch (caught) {
+      setActionError(failureMessage(caught, "Could not update the product."));
+      setSaved(null);
     }
   }
 
@@ -90,19 +173,9 @@ export function CatalogueSection() {
     setProductFormOpen(true);
   }
 
-  function openEditProduct(product: Product) {
+  function openEditProduct(product: ProductDto) {
     setEditingProduct(product);
     setProductFormOpen(true);
-  }
-
-  function openNewTax() {
-    setEditingTax(null);
-    setTaxFormOpen(true);
-  }
-
-  function openEditTax(group: TaxGroup) {
-    setEditingTax(group);
-    setTaxFormOpen(true);
   }
 
   return (
@@ -118,8 +191,8 @@ export function CatalogueSection() {
           >
             {(
               [
-                ["products", `Products (${state.products.length})`],
-                ["tax", `Tax groups (${state.taxGroups.length})`],
+                ["products", `Products (${products.length})`],
+                ["tax", `Tax groups (${taxGroups.length})`],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -138,6 +211,15 @@ export function CatalogueSection() {
           </div>
         }
       >
+        {refsUnavailable ? (
+          <div className="mb-3">
+            <Notice tone="amber">
+              Categories or tax groups have not loaded on this device yet. Product prices and stock still work; reconnect
+              to load the full catalogue.
+            </Notice>
+          </div>
+        ) : null}
+
         {view === "products" ? (
           <>
             <div className="flex flex-wrap items-end gap-2">
@@ -162,7 +244,7 @@ export function CatalogueSection() {
                 className={cx(inputClass, "w-auto min-w-[9rem]")}
               >
                 <option value="all">All categories</option>
-                {state.categories.map((category) => (
+                {categories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name}
                   </option>
@@ -199,16 +281,22 @@ export function CatalogueSection() {
                     id="bulk-tax"
                     value={effectiveBulkTax}
                     onChange={(event) => setBulkTaxId(event.target.value)}
+                    disabled={taxGroups.length === 0}
                     className={cx(inputClass, "h-9 w-auto px-2.5 text-sm")}
                   >
-                    {state.taxGroups.map((group) => (
+                    {taxGroups.length === 0 ? <option value="">No tax groups yet</option> : null}
+                    {taxGroups.map((group) => (
                       <option key={group.id} value={group.id}>
-                        {group.name} · {group.rate}%
+                        {group.name} · {formatRate(group.ratePercent)}%
                       </option>
                     ))}
                   </select>
-                  <Button size="sm" onClick={assignTax}>
-                    Assign tax
+                  <Button
+                    size="sm"
+                    disabled={bulkAssignTax.isPending || taxGroups.length === 0}
+                    onClick={() => void assignTax()}
+                  >
+                    {bulkAssignTax.isPending ? "Assigning…" : "Assign tax"}
                   </Button>
                 </div>
               </div>
@@ -220,11 +308,22 @@ export function CatalogueSection() {
             ) : null}
 
             {visibleProducts.length === 0 ? (
-              <div className="mt-4 rounded-[18px] border border-dashed border-line-strong bg-plaster/60 px-5 py-8 text-center">
-                <p className="font-display text-lg font-bold text-ink">No products match</p>
-                <p className="mt-1 text-sm text-muted">
-                  Clear the search or switch the status filter. Archived products stay in sales history.
-                </p>
+              <div className="mt-4">
+                <EmptyPanel
+                  title={products.length === 0 ? "No products yet" : "No products match"}
+                  body={
+                    products.length === 0
+                      ? "Add your first product so the till has something to sell."
+                      : "Clear the search or switch the status filter. Archived products stay in sales history."
+                  }
+                  action={
+                    products.length === 0 ? (
+                      <Button size="sm" onClick={openNewProduct} icon={<Icon name="plus" className="size-4" />}>
+                        Add product
+                      </Button>
+                    ) : undefined
+                  }
+                />
               </div>
             ) : (
               <ul className="mt-4 flex flex-col gap-2">
@@ -239,7 +338,7 @@ export function CatalogueSection() {
                         checked
                           ? "border-enamel-green/50 bg-enamel-green/8"
                           : "border-line bg-plaster/40 hover:border-line-strong",
-                        !product.active && "border-dashed",
+                        !product.isActive && "border-dashed",
                       )}
                     >
                       <input
@@ -252,24 +351,25 @@ export function CatalogueSection() {
                       <span
                         className={cx(
                           "grid size-10 shrink-0 place-items-center rounded-[12px]",
-                          product.active ? "bg-fresh-coat text-enamel-green" : "bg-ink/5 text-muted",
+                          product.isActive ? "bg-fresh-coat text-enamel-green" : "bg-ink/5 text-muted",
                         )}
                       >
-                        <ProductGlyph glyph={product.glyph} className="size-6" />
+                        <ProductGlyph glyph={resolveProductGlyph(null, product.name)} className="size-6" />
                       </span>
                       <div className="min-w-0 flex-1 basis-44">
                         <p className="flex flex-wrap items-center gap-1.5 text-sm font-bold leading-tight text-ink">
                           {product.name}
-                          {!product.active ? <Badge tone="neutral">Archived</Badge> : null}
+                          {!product.isActive ? <Badge tone="neutral">Archived</Badge> : null}
                         </p>
                         <p className="mt-0.5 text-xs leading-snug text-muted">
-                          {categoryName(product.categoryId)} · per {product.unit} · cost {formatRwf(product.cost)} RWF ·
-                          low at {product.lowStock}
+                          {categoryName(product.categoryId)} · per {product.unitLabel} · cost{" "}
+                          {product.costRwf != null ? `${formatRwf(product.costRwf)} RWF` : "not set"} · low at{" "}
+                          {formatThreshold(product.lowStockThreshold)}
                         </p>
                       </div>
                       <div className="min-w-[7.5rem] text-right">
                         <p className="tnum font-display text-lg font-extrabold leading-none text-ink">
-                          {formatRwf(product.price)} <span className="text-xs font-bold text-muted">RWF</span>
+                          {formatRwf(product.priceRwf)} <span className="text-xs font-bold text-muted">RWF</span>
                         </p>
                         <p className="mt-1 text-[11px] font-semibold leading-none text-muted">
                           {tax ? `${tax.name} · ${tax.mode}` : "No tax group"}
@@ -283,16 +383,10 @@ export function CatalogueSection() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => {
-                            store.setProductActive(product.id, !product.active);
-                            setSaved(
-                              product.active
-                                ? `${product.name} archived — it leaves the till but stays on past receipts.`
-                                : `${product.name} restored to the till.`,
-                            );
-                          }}
+                          disabled={setProductActive.isPending}
+                          onClick={() => void toggleActive(product)}
                         >
-                          {product.active ? "Archive" : "Restore"}
+                          {product.isActive ? "Archive" : "Restore"}
                         </Button>
                       </div>
                     </li>
@@ -300,66 +394,94 @@ export function CatalogueSection() {
                 })}
               </ul>
             )}
+            {actionError ? (
+              <div className="mt-3">
+                <Notice tone="brick">{actionError}</Notice>
+              </div>
+            ) : null}
             <SavedNote message={saved} />
           </>
         ) : (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="max-w-2xl text-sm leading-snug text-muted">
-                Rwanda VAT is 18%. Inclusive means the shelf price already contains the tax; exclusive adds it at
-                checkout. Which staples are exempt is sample data until your accountant confirms it — EBM/EIS
-                invoicing is a separate system.
-              </p>
-              <Button size="md" onClick={openNewTax} icon={<Icon name="plus" className="size-4" />}>
-                Add tax group
-              </Button>
-            </div>
+          <div className="flex flex-col gap-4">
+            <OwnerQueryBoundary query={taxGroupsQuery} title="Tax groups">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="max-w-2xl text-sm leading-snug text-muted">
+                    Rwanda VAT is 18%. Inclusive means the shelf price already contains the tax; exclusive adds it at
+                    checkout. Tax groups can be added or deleted, and bulk-assigned from the Products view. Past receipts
+                    keep the tax charged at the time of sale.
+                  </p>
+                  <Button size="md" onClick={() => setTaxFormOpen(true)} icon={<Icon name="plus" className="size-4" />}>
+                    Add tax group
+                  </Button>
+                </div>
 
-            <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {state.taxGroups.map((group) => {
-                const count = state.products.filter((product) => product.taxGroupId === group.id).length;
-                return (
-                  <li key={group.id} className="flex flex-col rounded-[18px] border border-line bg-plaster/45 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-display text-lg font-extrabold leading-tight text-ink">{group.name}</p>
-                      <Badge tone={group.rate === 0 ? "neutral" : "green"}>
-                        {group.mode === "inclusive" ? "Tax included" : "Added at checkout"}
-                      </Badge>
-                    </div>
-                    <p className="tnum mt-3 font-display text-4xl font-extrabold leading-none tracking-[-0.03em] text-ink">
-                      {group.rate}
-                      <span className="ml-0.5 text-xl text-muted">%</span>
-                    </p>
-                    <p className="mt-2 text-xs leading-snug text-muted">
-                      On {count} {count === 1 ? "product" : "products"} ·{" "}
-                      {group.rate === 0
-                        ? "no tax is reported for this group"
-                        : `tax is calculated per line after any loyalty discount`}
-                      .
-                    </p>
-                    <div className="mt-auto pt-3">
-                      <Button size="sm" variant="secondary" onClick={() => openEditTax(group)}>
-                        <Icon name="edit" className="size-3.5" />
-                        Edit tax group
-                      </Button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                {taxGroups.length === 0 ? (
+                  <div className="mt-4">
+                    <EmptyPanel
+                      title="No tax groups yet"
+                      body="Add a VAT or exempt group, then assign products to it from the Products view."
+                    />
+                  </div>
+                ) : (
+                  <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {taxGroups.map((group) => {
+                      const count = products.filter((product) => product.taxGroupId === group.id).length;
+                      const rate = Number(group.ratePercent);
+                      return (
+                        <li
+                          key={group.id}
+                          className="flex flex-col rounded-[18px] border border-line bg-plaster/45 p-4"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="font-display text-lg font-extrabold leading-tight text-ink">{group.name}</p>
+                            <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                              {group.isDefault ? <Badge tone="ink">Default</Badge> : null}
+                              <Badge tone={rate === 0 ? "neutral" : "green"}>
+                                {group.mode === "inclusive" ? "Tax included" : "Added at checkout"}
+                              </Badge>
+                            </div>
+                          </div>
+                          <p className="tnum mt-3 font-display text-4xl font-extrabold leading-none tracking-[-0.03em] text-ink">
+                            {formatRate(group.ratePercent)}
+                            <span className="ml-0.5 text-xl text-muted">%</span>
+                          </p>
+                          <p className="mt-2 text-xs leading-snug text-muted">
+                            On {count} {count === 1 ? "product" : "products"} ·{" "}
+                            {rate === 0
+                              ? "no tax is reported for this group"
+                              : "tax is calculated per line after any loyalty discount"}
+                            .
+                          </p>
+                          <div className="mt-auto pt-3">
+                            <TaxGroupDeleteAction group={group} onSaved={setSaved} />
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <SavedNote message={saved} />
+              </div>
+            </OwnerQueryBoundary>
 
-            <div className="mt-4 rounded-[18px] bg-plaster px-4 py-3.5">
+            <OwnerCard title="Categories" description="Categories group products on the till and in reports.">
+              <OwnerQueryBoundary query={categoriesQuery} title="Categories">
+                <CategoriesManager categories={categories} products={products} onSaved={setSaved} />
+              </OwnerQueryBoundary>
+            </OwnerCard>
+
+            <div className="rounded-[18px] bg-plaster px-4 py-3.5">
               <p className="text-xs font-bold uppercase tracking-[0.08em] text-muted">Bulk assign from Products</p>
               <p className="mt-1 text-sm leading-snug text-muted">
-                Switch to Products, tick the items that share a treatment (for example all exempt staples), pick the
-                tax group in the green bar and assign once. Receipts keep the tax that was charged at the time of sale.
+                Switch to Products, tick the items that share a treatment (for example all exempt staples), pick the tax
+                group in the green bar and assign once. Receipts keep the tax that was charged at the time of sale.
               </p>
               <Button size="sm" variant="secondary" className="mt-2.5" onClick={() => setView("products")}>
                 Go to products
               </Button>
             </div>
-            <SavedNote message={saved} />
-          </>
+          </div>
         )}
       </OwnerCard>
 
@@ -367,9 +489,12 @@ export function CatalogueSection() {
         <ProductFormSheet
           key={editingProduct?.id ?? "new"}
           product={editingProduct}
+          categories={categories}
+          taxGroups={taxGroups}
           onClose={() => setProductFormOpen(false)}
           onSaved={(message) => {
             setSaved(message);
+            setActionError(null);
             setProductFormOpen(false);
           }}
         />
@@ -377,8 +502,7 @@ export function CatalogueSection() {
 
       {taxFormOpen ? (
         <TaxFormSheet
-          key={editingTax?.id ?? "new"}
-          group={editingTax}
+          key="new-tax"
           onClose={() => setTaxFormOpen(false)}
           onSaved={(message) => {
             setSaved(message);
@@ -390,51 +514,232 @@ export function CatalogueSection() {
   );
 }
 
+function TaxGroupDeleteAction({ group, onSaved }: { group: TaxGroupDto; onSaved: (message: string | null) => void }) {
+  const deleteTaxGroup = useDeleteTaxGroup();
+  return (
+    <HardDeleteAction
+      description={`Permanently remove ${group.name}? This only works when at most 3 products still use it. Otherwise move those products to another group first.`}
+      onConfirm={async () => {
+        try {
+          await deleteTaxGroup.mutateAsync(group.id);
+          onSaved(`${group.name} permanently deleted.`);
+        } catch (caught) {
+          throw new Error(failureMessage(caught, "Could not delete the tax group."));
+        }
+      }}
+    />
+  );
+}
+
+function CategoriesManager({
+  categories,
+  products,
+  onSaved,
+}: {
+  categories: CategoryDto[];
+  products: ProductDto[];
+  onSaved: (message: string | null) => void;
+}) {
+  const createCategory = useCreateCategory();
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  async function addCategory() {
+    const trimmed = name.trim();
+    if (trimmed.length < 1) {
+      setError("Enter a category name.");
+      return;
+    }
+    if (trimmed.length > 100) {
+      setError("Keep the category name under 100 characters.");
+      return;
+    }
+    try {
+      const created = await createCategory.mutateAsync({ name: trimmed });
+      setName("");
+      setError(null);
+      onSaved(`${created.name} category added.`);
+    } catch (caught) {
+      setError(failureMessage(caught, "Could not add the category."));
+      onSaved(null);
+    }
+  }
+
+  return (
+    <div>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void addCategory();
+        }}
+      >
+        <div className="min-w-[12rem] flex-1">
+          <Field label="New category name" htmlFor="cat-name">
+            <input
+              id="cat-name"
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value);
+                setError(null);
+              }}
+              placeholder="e.g. Grains & flour"
+              autoComplete="off"
+              className={inputClass}
+            />
+          </Field>
+        </div>
+        <Button
+          type="submit"
+          className="h-11"
+          disabled={createCategory.isPending}
+          icon={<Icon name="plus" className="size-4" />}
+        >
+          {createCategory.isPending ? "Adding…" : "Add category"}
+        </Button>
+      </form>
+      {error ? (
+        <div className="mt-3">
+          <Notice tone="brick">{error}</Notice>
+        </div>
+      ) : null}
+
+      {categories.length === 0 ? (
+        <div className="mt-3">
+          <EmptyPanel
+            title="No categories yet"
+            body="Add a category above to organise the till and reports. Products can still be saved as uncategorised."
+          />
+        </div>
+      ) : (
+        <ul className="mt-3 grid gap-2 md:grid-cols-2">
+          {categories.map((category) => {
+            const count = products.filter((product) => product.categoryId === category.id).length;
+            return (
+              <li
+                key={category.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-line bg-plaster/45 px-3.5 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-ink">{category.name}</p>
+                  <p className="text-xs text-muted">
+                    {count} {count === 1 ? "product" : "products"}
+                  </p>
+                </div>
+                <CategoryDeleteAction category={category} onSaved={onSaved} />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function CategoryDeleteAction({ category, onSaved }: { category: CategoryDto; onSaved: (message: string | null) => void }) {
+  const deleteCategory = useDeleteCategory();
+  return (
+    <HardDeleteAction
+      description={`Permanently remove ${category.name}? This only works when at most 3 products use it. Otherwise move those products first.`}
+      onConfirm={async () => {
+        try {
+          await deleteCategory.mutateAsync(category.id);
+          onSaved(`${category.name} permanently deleted.`);
+        } catch (caught) {
+          throw new Error(failureMessage(caught, "Could not delete the category."));
+        }
+      }}
+    />
+  );
+}
+
 function ProductFormSheet({
   product,
+  categories,
+  taxGroups,
   onClose,
   onSaved,
 }: {
-  product: Product | null;
+  product: ProductDto | null;
+  categories: CategoryDto[];
+  taxGroups: TaxGroupDto[];
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
-  const { state, store } = usePos();
+  const createProduct = useCreateProduct();
+  const updateProduct = useUpdateProduct();
+  const deleteProduct = useDeleteProduct();
+
   const [name, setName] = useState(product?.name ?? "");
-  const [categoryId, setCategoryId] = useState(product?.categoryId ?? state.categories[0]?.id ?? "");
-  const [unit, setUnit] = useState<Unit>(product?.unit ?? "pc");
-  const [price, setPrice] = useState(product ? String(product.price) : "");
-  const [cost, setCost] = useState(product ? String(product.cost) : "");
-  const [lowStock, setLowStock] = useState(product ? String(product.lowStock) : "5");
-  const [taxGroupId, setTaxGroupId] = useState(product?.taxGroupId ?? state.taxGroups[0]?.id ?? "");
-  const [glyph, setGlyph] = useState<GlyphKey>(product?.glyph ?? "bag");
-  const [active, setActive] = useState(product?.active ?? true);
+  const [sku, setSku] = useState(product?.sku ?? "");
+  const [categoryId, setCategoryId] = useState(product?.categoryId ?? categories[0]?.id ?? "");
+  const [taxGroupId, setTaxGroupId] = useState(
+    product?.taxGroupId ?? taxGroups.find((group) => group.isDefault)?.id ?? taxGroups[0]?.id ?? "",
+  );
+  const [unitLabel, setUnitLabel] = useState(product?.unitLabel ?? "pc");
+  const [allowFractional, setAllowFractional] = useState(
+    product?.allowFractional ?? isFractionalUnit(product?.unitLabel ?? "pc"),
+  );
+  const [price, setPrice] = useState(product ? String(product.priceRwf) : "");
+  const [cost, setCost] = useState(product?.costRwf != null ? String(product.costRwf) : "");
+  const [lowStock, setLowStock] = useState(product ? formatThreshold(product.lowStockThreshold) : "5");
+  const [active, setActive] = useState(product?.isActive ?? true);
   const [error, setError] = useState<string | null>(null);
 
+  const unitOptions = UNITS.includes(unitLabel as (typeof UNITS)[number]) ? UNITS : [unitLabel, ...UNITS];
+  const busy = createProduct.isPending || updateProduct.isPending;
   const digits = (value: string) => value.replace(/\D/g, "").slice(0, 7);
+  const decimal = (value: string) => value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1").slice(0, 7);
 
-  function save() {
-    const next: Product = {
-      id: product?.id ?? "",
-      name,
-      categoryId,
-      unit,
-      price: price.trim() === "" ? 0 : Number(price),
-      cost: cost.trim() === "" ? 0 : Number(cost),
-      lowStock: lowStock.trim() === "" ? 0 : Number(lowStock),
-      taxGroupId,
-      glyph,
-      active,
+  async function save() {
+    const trimmedName = name.trim();
+    if (trimmedName.length < 1) {
+      setError("Product name is required.");
+      return;
+    }
+    if (trimmedName.length > 160) {
+      setError("Keep the product name under 160 characters.");
+      return;
+    }
+    const priceRwf = price.trim() === "" ? 0 : Number(price);
+    if (!Number.isInteger(priceRwf) || priceRwf < 0) {
+      setError("Selling price must be a whole number of RWF, 0 or more.");
+      return;
+    }
+    const costRwf = cost.trim() === "" ? null : Number(cost);
+    if (costRwf !== null && (!Number.isInteger(costRwf) || costRwf < 0)) {
+      setError("Cost price must be a whole number of RWF, 0 or more, or left blank.");
+      return;
+    }
+    const lowStockThreshold = lowStock.trim() === "" ? 0 : Number(lowStock);
+    if (!Number.isFinite(lowStockThreshold) || lowStockThreshold < 0) {
+      setError("Low-stock alert must be 0 or more.");
+      return;
+    }
+
+    const body = {
+      name: trimmedName,
+      categoryId: categoryId || null,
+      taxGroupId: taxGroupId || null,
+      sku: sku.trim() || null,
+      unitLabel: unitLabel.trim() || "pc",
+      allowFractional,
+      priceRwf,
+      costRwf,
+      lowStockThreshold,
+      isActive: active,
     };
-    const result = store.saveProduct(next);
-    if (result.ok) {
-      onSaved(
-        product
-          ? `${name.trim()} updated — future sales use the new details.`
-          : `${name.trim()} added to the till.`,
-      );
-    } else {
-      setError(result.error);
+
+    try {
+      if (product) {
+        await updateProduct.mutateAsync({ id: product.id, body });
+        onSaved(`${trimmedName} updated — future sales use the new details.`);
+      } else {
+        await createProduct.mutateAsync(body);
+        onSaved(`${trimmedName} added to the till.`);
+      }
+    } catch (caught) {
+      setError(failureMessage(caught, "Could not save the product."));
     }
   }
 
@@ -454,8 +759,12 @@ function ProductFormSheet({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save} icon={<Icon name="check" className="size-4" />}>
-            {product ? "Save changes" : "Add product"}
+          <Button
+            onClick={() => void save()}
+            disabled={busy}
+            icon={<Icon name="check" className="size-4" />}
+          >
+            {busy ? "Saving…" : product ? "Save changes" : "Add product"}
           </Button>
         </div>
       }
@@ -464,7 +773,7 @@ function ProductFormSheet({
         className="grid gap-3 sm:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
-          save();
+          void save();
         }}
       >
         <Field label="Product name" htmlFor="pf-name" className="sm:col-span-2">
@@ -481,14 +790,15 @@ function ProductFormSheet({
           />
         </Field>
 
-        <Field label="Category" htmlFor="pf-category">
+        <Field label="Category" htmlFor="pf-category" hint={categories.length === 0 ? "Add categories in the Tax groups view." : undefined}>
           <select
             id="pf-category"
             value={categoryId}
             onChange={(event) => setCategoryId(event.target.value)}
             className={inputClass}
           >
-            {state.categories.map((category) => (
+            <option value="">Uncategorised</option>
+            {categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.name}
               </option>
@@ -503,9 +813,10 @@ function ProductFormSheet({
             onChange={(event) => setTaxGroupId(event.target.value)}
             className={inputClass}
           >
-            {state.taxGroups.map((group) => (
+            <option value="">No tax group</option>
+            {taxGroups.map((group) => (
               <option key={group.id} value={group.id}>
-                {group.name} · {group.rate}% {group.mode}
+                {group.name} · {formatRate(group.ratePercent)}% {group.mode}
               </option>
             ))}
           </select>
@@ -514,16 +825,35 @@ function ProductFormSheet({
         <Field label="Unit" htmlFor="pf-unit" hint="kg and L open the quantity pad for fractions.">
           <select
             id="pf-unit"
-            value={unit}
-            onChange={(event) => setUnit(event.target.value as Unit)}
+            value={unitLabel}
+            onChange={(event) => {
+              const next = event.target.value;
+              setUnitLabel(next);
+              setAllowFractional(isFractionalUnit(next));
+              setError(null);
+            }}
             className={inputClass}
           >
-            {UNITS.map((option) => (
+            {unitOptions.map((option) => (
               <option key={option} value={option}>
                 {option}
               </option>
             ))}
           </select>
+        </Field>
+
+        <Field label="SKU / code" htmlFor="pf-sku" hint="Optional. Shown on the offline workbook and exports.">
+          <input
+            id="pf-sku"
+            value={sku}
+            onChange={(event) => {
+              setSku(event.target.value);
+              setError(null);
+            }}
+            placeholder="e.g. POSHO-1KG"
+            autoComplete="off"
+            className={inputClass}
+          />
         </Field>
 
         <Field label="Selling price (RWF per unit)" htmlFor="pf-price">
@@ -560,10 +890,10 @@ function ProductFormSheet({
           <input
             id="pf-low"
             value={lowStock}
-            inputMode="numeric"
+            inputMode="decimal"
             autoComplete="off"
             onChange={(event) => {
-              setLowStock(digits(event.target.value).slice(0, 5));
+              setLowStock(decimal(event.target.value).slice(0, 6));
               setError(null);
             }}
             placeholder="5"
@@ -571,33 +901,15 @@ function ProductFormSheet({
           />
         </Field>
 
-        <fieldset className="sm:col-span-2">
-          <legend className="text-xs font-bold uppercase tracking-[0.08em] text-muted">Tile glyph</legend>
-          <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Product tile glyph">
-            {GLYPH_CHOICES.map((choice) => {
-              const selected = glyph === choice.key;
-              return (
-                <button
-                  key={choice.key}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  aria-label={choice.label}
-                  title={choice.label}
-                  onClick={() => setGlyph(choice.key)}
-                  className={cx(
-                    "grid size-12 place-items-center rounded-[14px] border transition-colors",
-                    selected
-                      ? "border-enamel-green bg-enamel-green text-plaster"
-                      : "border-line-strong bg-fresh-coat text-ink hover:border-ink",
-                  )}
-                >
-                  <ProductGlyph glyph={choice.key} className="size-6" />
-                </button>
-              );
-            })}
+        <div className="flex items-center justify-between gap-3 rounded-[14px] border border-line bg-plaster/60 px-3.5 py-3">
+          <div>
+            <p className="text-sm font-bold text-ink">Allow fractional quantities</p>
+            <p className="text-xs leading-snug text-muted">
+              Turns on the decimal quantity pad (used for kg and L).
+            </p>
           </div>
-        </fieldset>
+          <Toggle checked={allowFractional} onChange={setAllowFractional} label="Allow fractional quantities" />
+        </div>
 
         <div className="flex items-center justify-between gap-3 rounded-[14px] border border-line bg-plaster/60 px-3.5 py-3 sm:col-span-2">
           <div>
@@ -614,6 +926,31 @@ function ProductFormSheet({
             <Notice tone="brick">{error}</Notice>
           </div>
         ) : null}
+
+        {product ? (
+          <div className="rounded-[16px] border border-line bg-plaster/45 p-3.5 sm:col-span-2">
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-muted">Danger zone</p>
+            <p className="mt-1 text-xs leading-snug text-muted">
+              Archiving is always safe. Hard delete only works when the product has no stock history and at most 3 sale
+              lines.
+            </p>
+            <div className="mt-2">
+              <HardDeleteAction
+                description={`Permanently delete ${product.name}? This only works when it has no stock movement history and at most 3 past sale lines. Otherwise archive it instead.`}
+                onConfirm={async () => {
+                  try {
+                    await deleteProduct.mutateAsync(product.id);
+                    onSaved(`${product.name} permanently deleted.`);
+                    onClose();
+                  } catch (caught) {
+                    throw new Error(failureMessage(caught, "Could not delete the product."));
+                  }
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
+
         <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">
           Submit product
         </button>
@@ -623,47 +960,68 @@ function ProductFormSheet({
 }
 
 function TaxFormSheet({
-  group,
   onClose,
   onSaved,
 }: {
-  group: TaxGroup | null;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
-  const { store } = usePos();
-  const [name, setName] = useState(group?.name ?? "");
-  const [rate, setRate] = useState(group ? String(group.rate) : "");
-  const [mode, setMode] = useState<TaxMode>(group?.mode ?? "inclusive");
+  const createTaxGroup = useCreateTaxGroup();
+  const [name, setName] = useState("");
+  const [rate, setRate] = useState("");
+  const [mode, setMode] = useState<TaxMode>("inclusive");
+  const [isDefault, setIsDefault] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function save() {
-    const result = store.saveTaxGroup({
-      id: group?.id ?? "",
-      name,
-      rate: rate.trim() === "" ? -1 : Number(rate),
-      mode,
-    });
-    if (result.ok) {
-      onSaved(`${name.trim()} saved · ${mode === "inclusive" ? "tax included in price" : "tax added at checkout"}.`);
-    } else {
-      setError(result.error);
+  async function save() {
+    const trimmedName = name.trim();
+    if (trimmedName.length < 1) {
+      setError("Tax group name is required.");
+      return;
+    }
+    if (trimmedName.length > 80) {
+      setError("Keep the tax group name under 80 characters.");
+      return;
+    }
+    const ratePercent = rate.trim() === "" ? Number.NaN : Number(rate);
+    if (!Number.isFinite(ratePercent) || ratePercent < 0 || ratePercent > 100) {
+      setError("Enter a rate between 0 and 100.");
+      return;
+    }
+    try {
+      const created = await createTaxGroup.mutateAsync({
+        name: trimmedName,
+        ratePercent,
+        mode,
+        isDefault,
+      });
+      onSaved(
+        `${created.name} saved · ${mode === "inclusive" ? "tax included in price" : "tax added at checkout"}.`,
+      );
+    } catch (caught) {
+      setError(failureMessage(caught, "Could not create the tax group."));
     }
   }
+
+  const numericRate = Number(rate) || 0;
 
   return (
     <Sheet
       open
       onClose={onClose}
-      title={group ? "Edit tax group" : "Add a tax group"}
-      subtitle="Products pick their tax group here; changing a group only affects future sales."
+      title="Add a tax group"
+      subtitle="Products pick their tax group in the product form; changing a product's group only affects future sales."
       footer={
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save} icon={<Icon name="check" className="size-4" />}>
-            {group ? "Save tax group" : "Add tax group"}
+          <Button
+            onClick={() => void save()}
+            disabled={createTaxGroup.isPending}
+            icon={<Icon name="check" className="size-4" />}
+          >
+            {createTaxGroup.isPending ? "Saving…" : "Add tax group"}
           </Button>
         </div>
       }
@@ -672,7 +1030,7 @@ function TaxFormSheet({
         className="grid gap-3 sm:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
-          save();
+          void save();
         }}
       >
         <Field label="Tax group name" htmlFor="tf-name" className="sm:col-span-2">
@@ -688,14 +1046,19 @@ function TaxFormSheet({
             className={inputClass}
           />
         </Field>
-        <Field label="Rate (%)" htmlFor="tf-rate" hint="Whole percentage, 0–100.">
+        <Field label="Rate (%)" htmlFor="tf-rate" hint="0 to 100, decimals allowed.">
           <input
             id="tf-rate"
             value={rate}
-            inputMode="numeric"
+            inputMode="decimal"
             autoComplete="off"
             onChange={(event) => {
-              setRate(event.target.value.replace(/\D/g, "").slice(0, 3));
+              setRate(
+                event.target.value
+                  .replace(/[^0-9.]/g, "")
+                  .replace(/(\..*)\./g, "$1")
+                  .slice(0, 6),
+              );
               setError(null);
             }}
             placeholder="18"
@@ -713,12 +1076,19 @@ function TaxFormSheet({
             <option value="exclusive">Exclusive — added at checkout</option>
           </select>
         </Field>
+        <div className="flex items-center justify-between gap-3 rounded-[14px] border border-line bg-plaster/60 px-3.5 py-3 sm:col-span-2">
+          <div>
+            <p className="text-sm font-bold text-ink">Default tax group</p>
+            <p className="text-xs leading-snug text-muted">New products and imported items start with this group.</p>
+          </div>
+          <Toggle checked={isDefault} onChange={setIsDefault} label="Default tax group" />
+        </div>
         <div className="rounded-[14px] bg-plaster px-3.5 py-3 text-xs leading-snug text-muted sm:col-span-2">
           Example at this rate: a 1,000 RWF line would report{" "}
           <span className="tnum font-bold text-ink">
             {mode === "inclusive"
-              ? `${formatRwf(Math.round((1000 * (Number(rate) || 0)) / (100 + (Number(rate) || 0))))} RWF tax included`
-              : `${formatRwf(Math.round((1000 * (Number(rate) || 0)) / 100))} RWF tax added`}
+              ? `${formatRwf(Math.round((1000 * numericRate) / (100 + numericRate)))} RWF tax included`
+              : `${formatRwf(Math.round((1000 * numericRate) / 100))} RWF tax added`}
           </span>
           . Confirm your rates and exemptions with your accountant; EBM/EIS is handled separately.
         </div>

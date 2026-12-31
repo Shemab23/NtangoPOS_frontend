@@ -32,6 +32,14 @@ import {
   whatsappOrderLink,
 } from "@/lib/partners";
 import { partnersResponseSchema, partnerResponseSchema } from "@/api/schemas";
+import {
+  PARTNER_HISTORY_KEY,
+  PARTNER_HISTORY_LIMIT,
+  clearPartnerHistory,
+  pushPartnerHistory,
+  readPartnerHistory,
+  type HistoryStorage,
+} from "@/lib/partner-history";
 import { IDS, closedPartnerDetail, closedPartnerSummary, partnerDetail, partnerSummary } from "./fixtures";
 
 const copy = partnersContent;
@@ -301,6 +309,69 @@ describe("partner profile", () => {
     const failure = renderToStaticMarkup(<PartnerProfile_Error kind="error" onRetry={() => undefined} />);
     expect(failure).toContain(copy.errors.listTitle);
     expect(failure).toContain(copy.errors.retry);
+  });
+});
+
+describe("partner search history stays on this device", () => {
+  function memoryStorage(): HistoryStorage & { data: Map<string, string> } {
+    const data = new Map<string, string>();
+    return {
+      data,
+      getItem: (key) => data.get(key) ?? null,
+      setItem: (key, value) => {
+        data.set(key, value);
+      },
+      removeItem: (key) => {
+        data.delete(key);
+      },
+    };
+  }
+
+  it("keeps a short deduplicated list in localStorage-like storage only", () => {
+    const storage = memoryStorage();
+    expect(readPartnerHistory(null)).toEqual([]);
+    expect(readPartnerHistory(storage)).toEqual([]);
+
+    pushPartnerHistory(storage, "  Rice  ");
+    pushPartnerHistory(storage, "MTN");
+    const afterDuplicate = pushPartnerHistory(storage, "rice");
+    expect(afterDuplicate).toEqual(["rice", "MTN"]);
+    expect(storage.data.get(PARTNER_HISTORY_KEY)).toBe(JSON.stringify(["rice", "MTN"]));
+
+    for (let index = 0; index < PARTNER_HISTORY_LIMIT + 2; index += 1) {
+      pushPartnerHistory(storage, `term ${index}`);
+    }
+    const history = readPartnerHistory(storage);
+    expect(history).toHaveLength(PARTNER_HISTORY_LIMIT);
+    expect(history[0]).toBe(`term ${PARTNER_HISTORY_LIMIT + 1}`);
+    expect(history).not.toContain("term 0");
+  });
+
+  it("ignores blank queries, corrupt entries and clears on request", () => {
+    const storage = memoryStorage();
+    pushPartnerHistory(storage, "   ");
+    expect(readPartnerHistory(storage)).toEqual([]);
+
+    storage.setItem(PARTNER_HISTORY_KEY, "{not json");
+    expect(readPartnerHistory(storage)).toEqual([]);
+    storage.setItem(PARTNER_HISTORY_KEY, JSON.stringify(["", "  rice  ", 42, "RICE", "oil"]));
+    expect(readPartnerHistory(storage)).toEqual(["rice", "oil"]);
+
+    clearPartnerHistory(storage);
+    expect(readPartnerHistory(storage)).toEqual([]);
+    expect(clearPartnerHistory(null)).toBeUndefined();
+  });
+});
+
+describe("partner branding and kind", () => {
+  it("renders the tenant R2 logo when present and falls back cleanly when empty", () => {
+    const withLogo = { ...partnerSummary, logoUrl: "https://cdn.example.test/anme.webp" };
+    const card = renderToStaticMarkup(<PartnerCard partner={withLogo} />);
+    expect(card).toContain('src="https://cdn.example.test/anme.webp"');
+    expect(card).toContain('alt="ANME Trading Group (Demo) logo"');
+    const profile = renderProfile({ ...partnerDetail, logoUrl: "https://cdn.example.test/anme.webp" });
+    expect(profile).toContain('src="https://cdn.example.test/anme.webp"');
+    expect(renderToStaticMarkup(<PartnerCard partner={partnerSummary} />)).not.toContain("<img");
   });
 });
 

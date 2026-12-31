@@ -11,10 +11,12 @@ import {
   channelListSchema,
   channelResponseSchema,
   channelsResponseSchema,
+  deleteResponseSchema,
   previewBodySchema,
   previewResponseSchema,
   updateChannelBodySchema,
   type ChannelBody,
+  type DeleteResponse,
   type UpdateChannelBody,
   type UssdChannelDto,
   type UssdPreviewDto,
@@ -59,6 +61,14 @@ export function setChannelActiveRequest(id: string, active: boolean): Promise<Us
   }).then((response) => response.channel);
 }
 
+export function deleteChannelRequest(id: string): Promise<DeleteResponse> {
+  return apiRequest({
+    method: "DELETE",
+    path: `/api/ussd-channels/${encodeURIComponent(id)}`,
+    responseSchema: deleteResponseSchema,
+  });
+}
+
 export function previewChannelRequest(id: string, amountRwf: number): Promise<UssdPreviewDto> {
   return apiRequest({
     method: "POST",
@@ -93,6 +103,14 @@ export function useSetChannelActive() {
   const invalidate = useInvalidateApi();
   return useApiMutation<UssdChannelDto, { id: string; active: boolean }>({
     mutationFn: ({ id, active }) => setChannelActiveRequest(id, active),
+    onSuccess: () => invalidate(keys.channels()),
+  });
+}
+
+export function useDeleteChannel() {
+  const invalidate = useInvalidateApi();
+  return useApiMutation<DeleteResponse, string>({
+    mutationFn: deleteChannelRequest,
     onSuccess: () => invalidate(keys.channels()),
   });
 }

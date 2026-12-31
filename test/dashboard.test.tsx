@@ -254,9 +254,9 @@ describe("owner partner listing card and owner tab deep links", () => {
     expect(resolveOwnerTab("plan")).toBe("plan");
     expect(resolveOwnerTab("staff")).toBe("staff");
     expect(resolveOwnerTab("reports")).toBe("reports");
-    expect(resolveOwnerTab(null)).toBe("branches");
-    expect(resolveOwnerTab("")).toBe("branches");
-    expect(resolveOwnerTab("not-a-tab")).toBe("branches");
-    expect(resolveOwnerTab("__proto__")).toBe("branches");
+    expect(resolveOwnerTab(null)).toBe("profile");
+    expect(resolveOwnerTab("")).toBe("profile");
+    expect(resolveOwnerTab("not-a-tab")).toBe("profile");
+    expect(resolveOwnerTab("__proto__")).toBe("profile");
   });
 });

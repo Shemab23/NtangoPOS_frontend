@@ -28,6 +28,19 @@ export const paymentMethodSchema = z.enum(["cash", "ussd"]);
 export const intentStatusSchema = z.enum(["pending", "confirmed", "cancelled"]);
 export const loyaltyDiscountTypeSchema = z.enum(["percent", "fixed"]);
 export const tenantStatusSchema = z.enum(["active", "suspended", "archived"]);
+export const tenantKindSchema = z.enum([
+  "grocery",
+  "pharmacy",
+  "restaurant",
+  "boutique",
+  "electronics",
+  "cosmetics",
+  "stationery",
+  "hardware",
+  "other",
+]);
+export const TENANT_KINDS = tenantKindSchema.options;
+export const contactReportCategorySchema = z.enum(["bug", "client_incident", "setup", "other"]);
 export const ussdRecipientTypeSchema = z.enum(["merchant_code", "phone_number"]);
 
 // ------------------------------------------------------------------ entities
@@ -59,6 +72,8 @@ export const tenantSchema = z.object({
   slug: text,
   status: tenantStatusSchema,
   planName: text,
+  kind: tenantKindSchema.optional(),
+  logoUrl: z.string().nullable().optional(),
   isPartner: z.boolean().optional(),
   acceptsOnlineOrders: z.boolean().optional(),
   maxBranches: z.number(),
@@ -353,6 +368,25 @@ export const dailySummaryResponseSchema = z.object({ summary: dailySummarySchema
 
 // ------------------------------------------------------------------ auth request / response
 
+export const publicTenantSummarySchema = z.object({
+  id: uuidSchema,
+  name: text,
+  slug: text,
+  kind: tenantKindSchema,
+  logoUrl: z.string().nullable().optional(),
+});
+export const publicTenantSchema = publicTenantSummarySchema.extend({
+  businessAddress: z.string().nullable().optional(),
+  branches: z.array(
+    z.object({
+      id: uuidSchema,
+      name: text,
+      location: z.string().nullable().optional(),
+    }),
+  ),
+});
+export const publicTenantsResponseSchema = z.object({ tenants: z.array(publicTenantSchema) });
+
 export const ownerLoginBodySchema = z.object({
   email: z
     .string()
@@ -360,11 +394,13 @@ export const ownerLoginBodySchema = z.object({
     .min(1, "Email is required")
     .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Enter a valid email address"),
   password: z.string().min(1, "Password is required"),
+  tenantSlug: z.string().trim().toLowerCase().min(2).max(80).optional(),
 });
 export const ownerLoginResponseSchema = z.object({
   token: z.string().min(1),
   mustChangePassword: z.boolean(),
   user: userSchema,
+  tenant: publicTenantSummarySchema,
 });
 
 export const changePasswordBodySchema = z
@@ -397,8 +433,14 @@ export const cashierLoginResponseSchema = z.object({
   token: z.string().min(1),
   user: userSchema,
   branch: branchSchema,
-  tenant: z.object({ id: uuidSchema, name: text, slug: text }),
+  tenant: publicTenantSummarySchema,
 });
+
+export const staffPinLoginBodySchema = z.object({
+  tenantSlug: z.string().trim().min(2, "Choose your business first").transform((v) => v.toLowerCase()),
+  pin: z.string().regex(/^\d{4,6}$/, "PIN must be 4 to 6 digits"),
+});
+export const staffPinLoginResponseSchema = cashierLoginResponseSchema;
 
 // ------------------------------------------------------------------ body schemas (mutations)
 
@@ -529,6 +571,16 @@ export const uploadSaleBodySchema = z.object({
 export const syncOutboxBodySchema = z.object({ sales: z.array(uploadSaleBodySchema).max(200) });
 
 export const updateTenantSettingsBodySchema = z.object({
+  name: z.string().trim().min(2, "Business name is required").max(120).optional(),
+  kind: tenantKindSchema.optional(),
+  logoUrl: z
+    .string()
+    .trim()
+    .url("Logo URL must be a full https:// address")
+    .max(500)
+    .refine((value) => /^https?:\/\//i.test(value), "Logo URL must start with https://")
+    .nullable()
+    .optional(),
   loyaltyMinScore: z.number().int().min(1).optional(),
   loyaltyMinBasketRwf: z.number().int().min(0).optional(),
   loyaltyDiscountType: loyaltyDiscountTypeSchema.optional(),
@@ -559,11 +611,14 @@ export const publicPartnerSummarySchema = z.object({
   id: uuidSchema,
   name: text,
   slug: text,
+  kind: z.string(),
+  logoUrl: z.string().nullable(),
   location: z.string().nullable(),
   phone: z.string().nullable(),
   acceptsOnlineOrders: z.boolean(),
   branches: z.array(publicPartnerBranchSchema),
   productCount: z.number(),
+  inStockProductCount: z.number(),
   categories: z.array(text),
   matchingProducts: z.array(text),
 });
@@ -591,6 +646,47 @@ export const publicPartnerDetailSchema = publicPartnerSummarySchema.extend({
 export const partnersResponseSchema = z.object({ partners: z.array(publicPartnerSummarySchema) });
 export const partnerResponseSchema = z.object({ partner: publicPartnerDetailSchema });
 export const partnerListSchema = z.array(publicPartnerSummarySchema);
+
+// ------------------------------------------------------------------ public contact / delete wrappers
+
+export const createContactReportBodySchema = z.object({
+  category: contactReportCategorySchema.default("other"),
+  name: z.string().trim().max(120).optional(),
+  email: z
+    .string()
+    .trim()
+    .max(160)
+    .optional()
+    .refine((value) => !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), "Enter a valid email address"),
+  phone: z.string().trim().max(40).optional(),
+  shopName: z.string().trim().max(120).optional(),
+  tenantSlug: z.string().trim().max(80).optional(),
+  pagePath: z.string().trim().max(200).optional(),
+  message: z
+    .string()
+    .trim()
+    .min(5, "Tell us what happened in a few words")
+    .max(4000, "Keep the report under 4000 characters"),
+});
+export const contactReportSchema = z.object({
+  id: uuidSchema,
+  tenantId: uuidSchema.nullable().optional(),
+  category: contactReportCategorySchema,
+  name: z.string().nullable().optional(),
+  email: z.string().nullable().optional(),
+  phone: z.string().nullable().optional(),
+  shopName: z.string().nullable().optional(),
+  tenantSlug: z.string().nullable().optional(),
+  pagePath: z.string().nullable().optional(),
+  message: text,
+  createdAt: stamp.optional(),
+});
+export const createContactReportResponseSchema = z.object({ report: contactReportSchema });
+
+export const deleteResponseSchema = z.object({
+  deleted: z.boolean(),
+  id: uuidSchema,
+});
 
 // ------------------------------------------------------------------ list schemas (hook payloads)
 
@@ -654,3 +750,12 @@ export type PublicPartnerBranch = z.infer<typeof publicPartnerBranchSchema>;
 export type PublicPartnerSummary = z.infer<typeof publicPartnerSummarySchema>;
 export type PublicPartnerProduct = z.infer<typeof publicPartnerProductSchema>;
 export type PublicPartnerDetail = z.infer<typeof publicPartnerDetailSchema>;
+export type TenantKind = z.infer<typeof tenantKindSchema>;
+export type PublicTenantSummary = z.infer<typeof publicTenantSummarySchema>;
+export type PublicTenant = z.infer<typeof publicTenantSchema>;
+export type StaffPinLoginBody = z.infer<typeof staffPinLoginBodySchema>;
+export type StaffPinLoginResponse = z.infer<typeof staffPinLoginResponseSchema>;
+export type ContactReportCategory = z.infer<typeof contactReportCategorySchema>;
+export type CreateContactReportBody = z.infer<typeof createContactReportBodySchema>;
+export type CreateContactReportResponse = z.infer<typeof createContactReportResponseSchema>;
+export type DeleteResponse = z.infer<typeof deleteResponseSchema>;

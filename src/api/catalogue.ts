@@ -15,6 +15,7 @@ import {
   categoryResponseSchema,
   createCategoryBodySchema,
   createTaxGroupBodySchema,
+  deleteResponseSchema,
   productBodySchema,
   productListSchema,
   productResponseSchema,
@@ -27,6 +28,7 @@ import {
   type CategoryDto,
   type CreateCategoryBody,
   type CreateTaxGroupBody,
+  type DeleteResponse,
   type ProductBody,
   type ProductDto,
   type TaxGroupDto,
@@ -103,6 +105,30 @@ export function setProductActiveRequest(id: string, active: boolean): Promise<Pr
   }).then((response) => response.product);
 }
 
+export function deleteProductRequest(id: string): Promise<DeleteResponse> {
+  return apiRequest({
+    method: "DELETE",
+    path: `/api/catalogue/products/${encodeURIComponent(id)}`,
+    responseSchema: deleteResponseSchema,
+  });
+}
+
+export function deleteCategoryRequest(id: string): Promise<DeleteResponse> {
+  return apiRequest({
+    method: "DELETE",
+    path: `/api/catalogue/categories/${encodeURIComponent(id)}`,
+    responseSchema: deleteResponseSchema,
+  });
+}
+
+export function deleteTaxGroupRequest(id: string): Promise<DeleteResponse> {
+  return apiRequest({
+    method: "DELETE",
+    path: `/api/catalogue/tax-groups/${encodeURIComponent(id)}`,
+    responseSchema: deleteResponseSchema,
+  });
+}
+
 export function bulkAssignTaxRequest(body: BulkAssignTaxBody): Promise<number> {
   return apiRequest({
     method: "POST",
@@ -172,5 +198,29 @@ export function useBulkAssignTax() {
   return useApiMutation<number, BulkAssignTaxBody>({
     mutationFn: bulkAssignTaxRequest,
     onSuccess: () => invalidate(keys.products()),
+  });
+}
+
+export function useDeleteProduct() {
+  const invalidate = useInvalidateApi();
+  return useApiMutation<DeleteResponse, string>({
+    mutationFn: deleteProductRequest,
+    onSuccess: () => invalidate(keys.products(), ["inventory", "levels"]),
+  });
+}
+
+export function useDeleteCategory() {
+  const invalidate = useInvalidateApi();
+  return useApiMutation<DeleteResponse, string>({
+    mutationFn: deleteCategoryRequest,
+    onSuccess: () => invalidate(keys.categories(), keys.products()),
+  });
+}
+
+export function useDeleteTaxGroup() {
+  const invalidate = useInvalidateApi();
+  return useApiMutation<DeleteResponse, string>({
+    mutationFn: deleteTaxGroupRequest,
+    onSuccess: () => invalidate(keys.taxGroups(), keys.products()),
   });
 }

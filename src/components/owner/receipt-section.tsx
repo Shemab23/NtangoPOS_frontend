@@ -1,112 +1,211 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ChangeEvent } from "react";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { apiErrorMessage, isOfflineError } from "@/api/errors";
+import { keys } from "@/api/keys";
+import type { TenantDto } from "@/api/schemas";
+import { useTenant, useUpdateTenantSettings } from "@/api/tenant";
 import { Icon } from "@/components/icons";
-import { Button, Field, Notice, Toggle, buttonClass, cx, inputClass } from "@/components/ui";
+import { Button, Field, Notice, Toggle, cx, inputClass } from "@/components/ui";
 import { loyaltyRuleSentence } from "@/lib/cart";
 import { formatRwf } from "@/lib/money";
-import type { LoyaltyRule, ReceiptSettings } from "@/lib/types";
-import { usePos } from "@/state/pos-store";
-import { OwnerCard, SavedNote } from "./owner-ui";
+import type { LoyaltyRule } from "@/lib/types";
+import { OwnerCard, OwnerQueryBoundary, SavedNote } from "./owner-ui";
 
-const MAX_LOGO_BYTES = 400 * 1024;
+interface ReceiptDraft {
+  receiptHeader: string;
+  receiptFooter: string;
+  receiptLogoUrl: string;
+  showTin: boolean;
+  showPhone: boolean;
+  showAddress: boolean;
+  showTaxBreakdown: boolean;
+}
+
+function draftFromTenant(tenant: TenantDto): ReceiptDraft {
+  return {
+    receiptHeader: tenant.receiptHeader ?? "",
+    receiptFooter: tenant.receiptFooter ?? "",
+    receiptLogoUrl: tenant.receiptLogoUrl ?? "",
+    showTin: tenant.receiptVisibility.showTin,
+    showPhone: tenant.receiptVisibility.showPhone,
+    showAddress: tenant.receiptVisibility.showAddress,
+    showTaxBreakdown: tenant.receiptVisibility.showTaxBreakdown,
+  };
+}
+
+function cleanText(value: string): string | null {
+  const trimmed = value.trim();
+  return trimmed === "" ? null : trimmed;
+}
+
+function validateUrl(value: string, label: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (!/^https?:\/\//i.test(trimmed)) return `${label} must start with https://.`;
+  try {
+    new URL(trimmed);
+  } catch {
+    return `${label} is not a complete URL. Paste the public link to the image on R2.`;
+  }
+  return null;
+}
+
+function saveFailure(caught: unknown, fallback: string): string {
+  return isOfflineError(caught)
+    ? "You appear to be offline. Reconnect and try again — nothing was saved."
+    : apiErrorMessage(caught, fallback);
+}
 
 /** Receipt settings (the thermal slip) and the single optional loyalty rule. */
 export function ReceiptSection() {
-  const { state, store } = usePos();
-  const brandingEnabled = state.tenant.flags.receiptBranding;
-  const loyaltyEnabledOnPlan = state.tenant.flags.loyaltyDiscounts;
+  const tenantQuery = useTenant();
+  return (
+    <OwnerQueryBoundary query={tenantQuery} title="Receipt & loyalty">
+      {tenantQuery.data ? <ReceiptWorkspace tenant={tenantQuery.data} /> : null}
+    </OwnerQueryBoundary>
+  );
+}
 
-  const [receiptDraft, setReceiptDraft] = useState<ReceiptSettings>(state.receiptSettings);
+function ReceiptWorkspace({ tenant }: { tenant: TenantDto }) {
+  const queryClient = useQueryClient();
+  const update = useUpdateTenantSettings();
+  const brandingEnabled = tenant.receiptBranding;
+  const loyaltyEnabledOnPlan = tenant.loyaltyDiscounts;
+
+  // ---------------------------------------------------------------- receipt slip
+  const [receiptDraft, setReceiptDraft] = useState<ReceiptDraft>(() => draftFromTenant(tenant));
   const [receiptError, setReceiptError] = useState<string | null>(null);
-  const [logoError, setLogoError] = useState<string | null>(null);
   const [receiptSaved, setReceiptSaved] = useState<string | null>(null);
+  const [savingReceipt, setSavingReceipt] = useState(false);
 
-  const [ruleEnabled, setRuleEnabled] = useState(state.loyalty.enabled);
-  const [minMarks, setMinMarks] = useState(String(state.loyalty.minMarks));
-  const [minBasket, setMinBasket] = useState(String(state.loyalty.minBasket));
-  const [ruleType, setRuleType] = useState<LoyaltyRule["type"]>(state.loyalty.type);
-  const [ruleValue, setRuleValue] = useState(String(state.loyalty.value));
+  const receiptServer = draftFromTenant(tenant);
+  const receiptDirty = (Object.keys(receiptServer) as Array<keyof ReceiptDraft>).some(
+    (key) => receiptServer[key] !== receiptDraft[key],
+  );
+
+  function patchReceipt(partial: Partial<ReceiptDraft>) {
+    setReceiptDraft((current) => ({ ...current, ...partial }));
+    setReceiptError(null);
+    setReceiptSaved(null);
+  }
+
+  function seedTenantCaches(updated: TenantDto) {
+    queryClient.setQueryData(keys.tenant(), updated);
+  }
+
+  async function saveReceipt() {
+    if (receiptDraft.receiptFooter.trim().length > 500) {
+      setReceiptError("Keep the footer line under 500 characters.");
+      setReceiptSaved(null);
+      return;
+    }
+    if (receiptDraft.receiptHeader.trim().length > 500) {
+      setReceiptError("Keep the header line under 500 characters.");
+      setReceiptSaved(null);
+      return;
+    }
+    const logoProblem = validateUrl(receiptDraft.receiptLogoUrl, "Receipt logo URL");
+    if (logoProblem) {
+      setReceiptError(logoProblem);
+      setReceiptSaved(null);
+      return;
+    }
+
+    const body: Parameters<typeof update.mutateAsync>[0] = {
+      receiptFooter: cleanText(receiptDraft.receiptFooter),
+      receiptVisibility: {
+        showTin: receiptDraft.showTin,
+        showPhone: receiptDraft.showPhone,
+        showAddress: receiptDraft.showAddress,
+        showTaxBreakdown: receiptDraft.showTaxBreakdown,
+      },
+    };
+    // Header and logo are plan-gated on the API; never send them when the plan lacks branding.
+    if (brandingEnabled) {
+      body.receiptHeader = cleanText(receiptDraft.receiptHeader);
+      body.receiptLogoUrl = cleanText(receiptDraft.receiptLogoUrl);
+    }
+
+    setSavingReceipt(true);
+    try {
+      const updated = await update.mutateAsync(body);
+      seedTenantCaches(updated);
+      setReceiptDraft(draftFromTenant(updated));
+      setReceiptError(null);
+      setReceiptSaved("Receipt details saved — the next printed slip uses them.");
+    } catch (caught) {
+      setReceiptError(saveFailure(caught, "Could not save the receipt settings."));
+      setReceiptSaved(null);
+    } finally {
+      setSavingReceipt(false);
+    }
+  }
+
+  // ---------------------------------------------------------------- loyalty rule
+  const [minMarks, setMinMarks] = useState(String(tenant.loyaltyMinScore));
+  const [minBasket, setMinBasket] = useState(String(tenant.loyaltyMinBasketRwf));
+  const [ruleType, setRuleType] = useState<LoyaltyRule["type"]>(tenant.loyaltyDiscountType);
+  const [ruleValue, setRuleValue] = useState(String(tenant.loyaltyDiscountValue));
   const [loyaltyError, setLoyaltyError] = useState<string | null>(null);
   const [loyaltySaved, setLoyaltySaved] = useState<string | null>(null);
-
-  const latestSale = [...state.sales].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
+  const [savingLoyalty, setSavingLoyalty] = useState(false);
 
   const previewRule: LoyaltyRule = {
-    enabled: ruleEnabled && loyaltyEnabledOnPlan,
+    enabled: loyaltyEnabledOnPlan,
     minMarks: Math.max(0, Number(minMarks) || 0),
     minBasket: Math.max(0, Number(minBasket) || 0),
     type: ruleType,
     value: Math.max(0, Number(ruleValue) || 0),
   };
 
-  function patchReceipt(partial: Partial<ReceiptSettings>) {
-    setReceiptDraft((current) => ({ ...current, ...partial }));
-    setReceiptError(null);
-    setReceiptSaved(null);
-  }
-
-  function handleLogo(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    if (!brandingEnabled) {
-      setLogoError("Receipt branding is not included on this plan. Ask for a manual plan change.");
+  async function saveLoyaltyRule() {
+    const marks = minMarks.trim() === "" ? Number.NaN : Number(minMarks);
+    const basket = minBasket.trim() === "" ? Number.NaN : Number(minBasket);
+    const value = ruleValue.trim() === "" ? Number.NaN : Number(ruleValue);
+    if (!Number.isInteger(marks) || marks < 1) {
+      setLoyaltyError("Minimum marks must be a whole number from 1 up.");
+      setLoyaltySaved(null);
       return;
     }
-    if (!file.type.startsWith("image/")) {
-      setLogoError("Pick an image file (PNG, JPG or WebP).");
+    if (!Number.isInteger(basket) || basket < 0) {
+      setLoyaltyError("Minimum basket must be a whole number of RWF, 0 or more.");
+      setLoyaltySaved(null);
       return;
     }
-    if (file.size > MAX_LOGO_BYTES) {
-      setLogoError("Pick an image under 400 KB so receipts and backups stay light.");
+    if (!Number.isInteger(value) || value < 1) {
+      setLoyaltyError(ruleType === "percent" ? "Percent must be a whole number from 1 to 100." : "Amount must be a whole number of RWF, 1 or more.");
+      setLoyaltySaved(null);
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        patchReceipt({ logoDataUrl: reader.result });
-        setLogoError(null);
-      }
-    };
-    reader.onerror = () => setLogoError("Could not read that image. Try another file.");
-    reader.readAsDataURL(file);
-  }
-
-  function saveReceipt() {
-    const result = store.saveReceiptSettings(receiptDraft);
-    if (result.ok) {
-      setReceiptDraft(store.getState().receiptSettings);
-      setReceiptError(null);
-      setReceiptSaved("Receipt details saved — the next printed slip uses them.");
-    } else {
-      setReceiptError(result.error);
-      setReceiptSaved(null);
+    if (ruleType === "percent" && value > 100) {
+      setLoyaltyError("Percentage loyalty discount cannot exceed 100%.");
+      setLoyaltySaved(null);
+      return;
     }
-  }
 
-  function saveLoyaltyRule() {
-    const rule: LoyaltyRule = {
-      enabled: ruleEnabled && loyaltyEnabledOnPlan,
-      minMarks: minMarks.trim() === "" ? -1 : Number(minMarks),
-      minBasket: minBasket.trim() === "" ? -1 : Number(minBasket),
-      type: ruleType,
-      value: ruleValue.trim() === "" ? -1 : Number(ruleValue),
-    };
-    const result = store.saveLoyalty(rule);
-    if (result.ok) {
-      const next = store.getState().loyalty;
-      setRuleEnabled(next.enabled);
-      setMinMarks(String(next.minMarks));
-      setMinBasket(String(next.minBasket));
-      setRuleType(next.type);
-      setRuleValue(String(next.value));
+    setSavingLoyalty(true);
+    try {
+      const updated = await update.mutateAsync({
+        loyaltyMinScore: marks,
+        loyaltyMinBasketRwf: basket,
+        loyaltyDiscountType: ruleType,
+        loyaltyDiscountValue: value,
+      });
+      seedTenantCaches(updated);
+      setMinMarks(String(updated.loyaltyMinScore));
+      setMinBasket(String(updated.loyaltyMinBasketRwf));
+      setRuleType(updated.loyaltyDiscountType);
+      setRuleValue(String(updated.loyaltyDiscountValue));
       setLoyaltyError(null);
       setLoyaltySaved("Loyalty rule saved — the till applies it on the next basket.");
-    } else {
-      setLoyaltyError(result.error);
+    } catch (caught) {
+      setLoyaltyError(saveFailure(caught, "Could not save the loyalty rule."));
       setLoyaltySaved(null);
+    } finally {
+      setSavingLoyalty(false);
     }
   }
 
@@ -115,72 +214,54 @@ export function ReceiptSection() {
       <OwnerCard
         title="Receipt settings"
         description="Receipts are plain thermal slips sent to the browser print dialog — no printer driver, no Bluetooth pairing, no fiscal claim. A POS receipt is not an EBM/EIS fiscal invoice."
-        action={
-          latestSale ? (
-            <Link href={`/receipt/${latestSale.id}`} className={buttonClass("secondary", "sm")}>
-              <Icon name="receipt" className="size-4" />
-              Preview latest receipt
-            </Link>
-          ) : undefined
-        }
       >
         <form
           className="grid gap-3 sm:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault();
-            saveReceipt();
+            void saveReceipt();
           }}
         >
-          <Field label="Shop name" htmlFor="rs-shop" className="sm:col-span-2">
-            <input
-              id="rs-shop"
-              value={receiptDraft.shopName}
-              onChange={(event) => patchReceipt({ shopName: event.target.value })}
-              autoComplete="off"
-              className={cx(inputClass, "font-display font-bold")}
-            />
-          </Field>
-          <Field label="Header line" htmlFor="rs-header" className="sm:col-span-2" hint="Short line under the shop name.">
+          <div className="rounded-[16px] border border-line bg-plaster/55 px-3.5 py-3 sm:col-span-2">
+            <p className="text-xs leading-snug text-muted">
+              Shop name, phone, address and TIN come from your Business profile so they stay the same everywhere.{" "}
+              <Link
+                href="/owner?tab=profile"
+                className="font-bold text-ink underline decoration-line-strong underline-offset-2 hover:text-enamel-green"
+              >
+                Edit business details
+              </Link>
+              .
+            </p>
+          </div>
+
+          <Field
+            label="Header line"
+            htmlFor="rs-header"
+            className="sm:col-span-2"
+            hint={
+              brandingEnabled
+                ? "Short line under the shop name on every slip."
+                : "Receipt branding is not included on this plan."
+            }
+          >
             <input
               id="rs-header"
-              value={receiptDraft.headerLine}
-              onChange={(event) => patchReceipt({ headerLine: event.target.value })}
+              value={receiptDraft.receiptHeader}
+              disabled={!brandingEnabled}
+              onChange={(event) => patchReceipt({ receiptHeader: event.target.value })}
+              placeholder={brandingEnabled ? "e.g. Fresh groceries in Kigali" : undefined}
               autoComplete="off"
-              className={inputClass}
+              className={cx(inputClass, !brandingEnabled && "opacity-55")}
             />
           </Field>
-          <Field label="Phone" htmlFor="rs-phone">
-            <input
-              id="rs-phone"
-              value={receiptDraft.phone}
-              onChange={(event) => patchReceipt({ phone: event.target.value })}
-              autoComplete="off"
-              className={cx(inputClass, "tnum")}
-            />
-          </Field>
-          <Field label="TIN" htmlFor="rs-tin" hint="Shown only when the TIN toggle is on.">
-            <input
-              id="rs-tin"
-              value={receiptDraft.tin}
-              onChange={(event) => patchReceipt({ tin: event.target.value })}
-              autoComplete="off"
-              className={cx(inputClass, "tnum")}
-            />
-          </Field>
-          <Field label="Address" htmlFor="rs-address" className="sm:col-span-2">
-            <input
-              id="rs-address"
-              value={receiptDraft.address}
-              onChange={(event) => patchReceipt({ address: event.target.value })}
-              autoComplete="off"
-              className={inputClass}
-            />
-          </Field>
+
           <Field label="Footer line" htmlFor="rs-footer" className="sm:col-span-2">
             <input
               id="rs-footer"
-              value={receiptDraft.footerLine}
-              onChange={(event) => patchReceipt({ footerLine: event.target.value })}
+              value={receiptDraft.receiptFooter}
+              onChange={(event) => patchReceipt({ receiptFooter: event.target.value })}
+              placeholder="e.g. Murakoze cyane · Thank you for shopping with us"
               autoComplete="off"
               className={inputClass}
             />
@@ -190,8 +271,13 @@ export function ReceiptSection() {
             {(
               [
                 ["showTin", "Show TIN on receipts", "Turn off if you would rather not print it on shop slips."],
-                ["showTax", "Show tax breakdown", "Lists VAT included or added per tax group, plus exempt item value."],
-                ["showCashier", "Show cashier name", "Prints who served the customer on each slip."],
+                ["showPhone", "Show phone on receipts", "Prints the business phone from your profile."],
+                ["showAddress", "Show address on receipts", "Prints the business address from your profile."],
+                [
+                  "showTaxBreakdown",
+                  "Show tax breakdown",
+                  "Lists VAT included or added per tax group, plus exempt item value.",
+                ],
               ] as const
             ).map(([key, label, help]) => (
               <div key={key} className="flex items-center justify-between gap-3">
@@ -201,11 +287,7 @@ export function ReceiptSection() {
                 </div>
                 <Toggle
                   checked={receiptDraft[key]}
-                  onChange={(next) =>
-                    patchReceipt(
-                      key === "showTin" ? { showTin: next } : key === "showTax" ? { showTax: next } : { showCashier: next },
-                    )
-                  }
+                  onChange={(next) => patchReceipt({ [key]: next })}
                   label={label}
                 />
               </div>
@@ -213,7 +295,7 @@ export function ReceiptSection() {
           </div>
 
           <div className="rounded-[16px] border border-line bg-plaster/55 p-3.5 sm:col-span-2">
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-muted">Receipt logo</p>
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-muted">Receipt logo URL</p>
             {!brandingEnabled ? (
               <p className="mt-1.5 text-xs leading-snug text-amber-ink">
                 Receipt branding is not included on this plan. The slip prints clean without a logo.
@@ -221,10 +303,14 @@ export function ReceiptSection() {
             ) : (
               <>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
-                  {receiptDraft.logoDataUrl ? (
+                  {receiptDraft.receiptLogoUrl.trim() && /^https?:\/\//i.test(receiptDraft.receiptLogoUrl.trim()) ? (
                     <span className="grid h-14 w-24 place-items-center overflow-hidden rounded-[12px] border border-line bg-white p-1.5">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={receiptDraft.logoDataUrl} alt="Receipt logo preview" className="max-h-full max-w-full object-contain" />
+                      <img
+                        src={receiptDraft.receiptLogoUrl.trim()}
+                        alt="Receipt logo preview"
+                        className="max-h-full max-w-full object-contain"
+                      />
                     </span>
                   ) : (
                     <span className="grid h-14 w-24 place-items-center rounded-[12px] border border-dashed border-line-strong text-[11px] font-semibold text-muted">
@@ -233,30 +319,28 @@ export function ReceiptSection() {
                   )}
                   <div className="min-w-[12rem] flex-1">
                     <label htmlFor="rs-logo" className="sr-only">
-                      Upload receipt logo
+                      Receipt logo URL
                     </label>
                     <input
                       id="rs-logo"
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      onChange={handleLogo}
-                      className="block w-full cursor-pointer rounded-[10px] border border-line-strong bg-fresh-coat text-sm text-muted file:mr-3 file:h-10 file:cursor-pointer file:rounded-full file:border-0 file:bg-ink file:px-4 file:text-sm file:font-bold file:text-plaster hover:file:bg-ink/85"
+                      value={receiptDraft.receiptLogoUrl}
+                      onChange={(event) => patchReceipt({ receiptLogoUrl: event.target.value })}
+                      placeholder="https://pub-…r2.dev/tenants/your-shop/receipt-logo.webp"
+                      autoComplete="off"
+                      spellCheck={false}
+                      className={cx(inputClass, "font-mono text-xs")}
                     />
                     <p className="mt-1.5 text-xs leading-snug text-muted">
-                      PNG, JPG or WebP under 400 KB. Stored on this device with the receipt settings.
+                      Paste the public R2 link. Leave blank to print without a logo on the slip. Falls back to no logo
+                      when empty; the business logo on the app header is set in Business profile.
                     </p>
                   </div>
-                  {receiptDraft.logoDataUrl ? (
-                    <Button size="sm" variant="secondary" onClick={() => patchReceipt({ logoDataUrl: null })}>
+                  {receiptDraft.receiptLogoUrl.trim() ? (
+                    <Button size="sm" variant="secondary" onClick={() => patchReceipt({ receiptLogoUrl: "" })}>
                       Remove logo
                     </Button>
                   ) : null}
                 </div>
-                {logoError ? (
-                  <div className="mt-2">
-                    <Notice tone="brick">{logoError}</Notice>
-                  </div>
-                ) : null}
               </>
             )}
           </div>
@@ -268,9 +352,26 @@ export function ReceiptSection() {
           ) : null}
 
           <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-            <Button type="submit" icon={<Icon name="check" className="size-4" />}>
-              Save receipt settings
+            <Button
+              type="submit"
+              disabled={!receiptDirty || savingReceipt}
+              icon={<Icon name="check" className="size-4" />}
+            >
+              {savingReceipt ? "Saving…" : "Save receipt settings"}
             </Button>
+            {receiptDirty && !savingReceipt ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setReceiptDraft(draftFromTenant(tenant));
+                  setReceiptError(null);
+                  setReceiptSaved(null);
+                }}
+                className="text-sm font-bold text-muted underline decoration-line-strong underline-offset-2 hover:text-ink"
+              >
+                Discard changes
+              </button>
+            ) : null}
             <SavedNote message={receiptSaved} />
           </div>
         </form>
@@ -285,11 +386,11 @@ export function ReceiptSection() {
             <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-plaster/60">What the till will do</p>
             <p className="mt-1.5 font-display text-lg font-bold leading-snug">{loyaltyRuleSentence(previewRule)}</p>
             <p className="mt-2 text-xs leading-snug text-plaster/70">
-              {ruleEnabled && loyaltyEnabledOnPlan
+              {loyaltyEnabledOnPlan
                 ? previewRule.type === "percent"
                   ? `A 5,000 RWF basket would take ${formatRwf(Math.round((5000 * previewRule.value) / 100))} RWF off.`
                   : `A 5,000 RWF basket would take up to ${formatRwf(Math.min(5000, previewRule.value))} RWF off.`
-                : "No discount is applied while the rule is off."}
+                : "No discount is applied while loyalty discounts are not included on this plan."}
             </p>
           </div>
 
@@ -306,30 +407,9 @@ export function ReceiptSection() {
             className="mt-3 grid gap-3"
             onSubmit={(event) => {
               event.preventDefault();
-              saveLoyaltyRule();
+              void saveLoyaltyRule();
             }}
           >
-            <div className="flex items-center justify-between gap-3 rounded-[14px] border border-line bg-plaster/60 px-3.5 py-3">
-              <div>
-                <p className="text-sm font-bold text-ink">Apply the discount</p>
-                <p className="text-xs leading-snug text-muted">
-                  {loyaltyEnabledOnPlan
-                    ? "Switch off to keep collecting marks without giving a discount."
-                    : "Unavailable on this plan."}
-                </p>
-              </div>
-              <Toggle
-                checked={ruleEnabled && loyaltyEnabledOnPlan}
-                onChange={(next) => {
-                  setRuleEnabled(next);
-                  setLoyaltySaved(null);
-                  setLoyaltyError(null);
-                }}
-                label="Apply the loyalty discount"
-                disabled={!loyaltyEnabledOnPlan}
-              />
-            </div>
-
             <div className="grid grid-cols-2 gap-3">
               <Field label="Minimum marks" htmlFor="loy-marks">
                 <input
@@ -396,8 +476,8 @@ export function ReceiptSection() {
             {loyaltyError ? <Notice tone="brick">{loyaltyError}</Notice> : null}
 
             <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" icon={<Icon name="check" className="size-4" />}>
-                Save loyalty rule
+              <Button type="submit" disabled={savingLoyalty} icon={<Icon name="check" className="size-4" />}>
+                {savingLoyalty ? "Saving…" : "Save loyalty rule"}
               </Button>
               <SavedNote message={loyaltySaved} />
             </div>

@@ -16,10 +16,18 @@ import {
 } from "./schemas";
 
 export interface PartnerListParams {
-  /** Search text: shop name, product name or category. */
+  /** Search text: shop name, branch, location, product name or category. */
   q?: string;
   /** Only shops that accept online orders. */
   onlineOnly?: boolean;
+  /** Branch name/location or shop address contains this text. */
+  location?: string;
+  /** Shop stocks a product in this category (name or id). */
+  category?: string;
+  /** Defined shop kind (grocery, pharmacy, ...). */
+  kind?: string;
+  /** Only shops with positive stock at an active branch. */
+  inStockOnly?: boolean;
 }
 
 export function fetchPartners(
@@ -27,10 +35,20 @@ export function fetchPartners(
   signal?: AbortSignal,
 ): Promise<PublicPartnerSummary[]> {
   const q = params.q?.trim();
+  const location = params.location?.trim();
+  const category = params.category?.trim();
+  const kind = params.kind?.trim();
   return apiRequest({
     method: "GET",
     path: "/api/public/partners",
-    query: { q: q || undefined, onlineOnly: params.onlineOnly ? "true" : undefined },
+    query: {
+      q: q || undefined,
+      onlineOnly: params.onlineOnly ? "true" : undefined,
+      location: location || undefined,
+      category: category || undefined,
+      kind: kind || undefined,
+      inStockOnly: params.inStockOnly ? "true" : undefined,
+    },
     responseSchema: partnersResponseSchema,
     auth: false,
     signal,
@@ -50,10 +68,15 @@ export function fetchPartner(slug: string, signal?: AbortSignal): Promise<Public
 export function usePartners(params: PartnerListParams = {}, enabled = true) {
   const q = (params.q ?? "").trim().toLowerCase();
   const onlineOnly = params.onlineOnly === true;
+  const location = (params.location ?? "").trim().toLowerCase();
+  const category = (params.category ?? "").trim().toLowerCase();
+  const kind = (params.kind ?? "").trim().toLowerCase();
+  const inStockOnly = params.inStockOnly === true;
   return useApiQuery({
-    key: ["partners", "list", q, onlineOnly],
+    key: ["partners", "list", q, onlineOnly, location, category, kind, inStockOnly],
     schema: partnerListSchema,
-    fetcher: (signal) => fetchPartners({ q, onlineOnly }, signal),
+    fetcher: (signal) =>
+      fetchPartners({ q, onlineOnly, location, category, kind, inStockOnly }, signal),
     enabled,
     staleTime: 60_000,
   });

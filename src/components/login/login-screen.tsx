@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { clearApiCache } from "@/api/cache";
 import { isBrowserOffline, setApiToken } from "@/api/client";
@@ -12,7 +12,10 @@ import {
   useCashierLogin,
   useChangeOwnerPassword,
   useOwnerLogin,
+  useStaffPinLogin,
 } from "@/api/auth";
+import { usePublicTenants } from "@/api/public";
+import type { PublicTenant } from "@/api/schemas";
 import { Brand } from "@/components/brand";
 import { ConnectionPill } from "@/components/app/connection-pill";
 import { Icon } from "@/components/icons";
@@ -25,7 +28,12 @@ import {
   inputClass,
 } from "@/components/ui";
 import { homeFeatures } from "@/data/home";
-import { loginContent, passwordRule, type LoginRoleTab } from "@/data/login";
+import {
+  loginContent,
+  loginKinds,
+  passwordRule,
+  type LoginRoleTab,
+} from "@/data/login";
 import { decodeSessionToken } from "@/lib/session-token";
 import { useConnection } from "@/state/connection";
 import { sessionUserFromLogin, useSession } from "@/state/session";
@@ -57,6 +65,236 @@ function errorText(error: unknown, fallback: string): string {
   if (isOfflineError(error)) return copy.offline.body;
   const message = (error as { message?: string }).message;
   return message && message.trim().length > 0 ? message : fallback;
+}
+
+function initialsFor(name: string): string {
+  const words = name
+    .replace(/\(.*?\)/g, " ")
+    .split(/\s+/)
+    .map((word) => word.replace(/[^A-Za-z0-9]/g, ""))
+    .filter(Boolean);
+  if (words.length === 0) return "S";
+  return words
+    .slice(0, 2)
+    .map((word) => word[0]!.toUpperCase())
+    .join("");
+}
+
+function BusinessLogo({ tenant, size = "md" }: { tenant: PublicTenant; size?: "sm" | "md" }) {
+  const box = size === "sm" ? "size-10 rounded-[11px]" : "size-12 rounded-[13px]";
+  if (tenant.logoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={tenant.logoUrl}
+        alt={`${tenant.name} logo`}
+        className={cx(box, "shrink-0 border border-line bg-fresh-coat object-cover")}
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className={cx(
+        box,
+        "grid shrink-0 place-items-center bg-enamel-100 font-display text-sm font-extrabold text-enamel-800",
+      )}
+    >
+      {initialsFor(tenant.name)}
+    </span>
+  );
+}
+
+function tenantPlace(tenant: PublicTenant): string {
+  const branchNames = tenant.branches
+    .slice(0, 2)
+    .map((branch) => (branch.location ? `${branch.name} · ${branch.location}` : branch.name))
+    .join(" · ");
+  return branchNames || tenant.businessAddress || "Rwanda";
+}
+
+/** Business picker shared by the owner and staff tabs. Reads GET /api/public/tenants. */
+function BusinessPicker({
+  tenants,
+  status,
+  selectedSlug,
+  onSelect,
+  onRetry,
+}: {
+  tenants: PublicTenant[];
+  status: "loading" | "success" | "offline" | "error";
+  selectedSlug: string | null;
+  onSelect: (slug: string) => void;
+  onRetry: () => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [open, setOpen] = useState(true);
+  const selected = tenants.find((tenant) => tenant.slug === selectedSlug) ?? null;
+
+  const filtered = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    if (!needle) return tenants;
+    return tenants.filter((tenant) =>
+      [
+        tenant.name,
+        tenant.slug,
+        loginKinds[tenant.kind] ?? tenant.kind,
+        tenant.businessAddress ?? "",
+        ...tenant.branches.map((branch) => `${branch.name} ${branch.location ?? ""}`),
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(needle),
+    );
+  }, [tenants, search]);
+
+  if (status === "loading") {
+    return (
+      <div className="mt-4 rounded-[16px] border border-line bg-plaster/60 p-3.5" aria-busy="true">
+        <div className="skeleton h-3 w-36 rounded-full" />
+        <div className="mt-2.5 skeleton h-12 w-full rounded-[13px]" />
+        <span className="sr-only">{copy.business.loading}</span>
+      </div>
+    );
+  }
+
+  if (status === "error" || status === "offline") {
+    return (
+      <div className="mt-4 rounded-[16px] border border-amber-200 bg-amber-50 px-3.5 py-3.5" role="alert">
+        <p className="text-sm font-extrabold text-ink">{copy.business.errorTitle}</p>
+        <p className="mt-0.5 text-xs font-semibold leading-snug text-ink/70">{copy.business.errorBody}</p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-2 inline-flex items-center gap-1.5 text-xs font-extrabold text-enamel-700 underline decoration-enamel-200 underline-offset-2 hover:text-enamel-900"
+        >
+          <Icon name="refresh" className="size-3.5" />
+          {copy.business.retry}
+        </button>
+      </div>
+    );
+  }
+
+  if (tenants.length === 0) {
+    return (
+      <div className="mt-4 rounded-[16px] border border-dashed border-line-strong bg-plaster/50 px-3.5 py-4 text-center">
+        <p className="text-sm font-extrabold text-ink">{copy.business.emptyTitle}</p>
+        <p className="mx-auto mt-1 max-w-sm text-xs font-semibold leading-snug text-muted">
+          {copy.business.emptyBody}
+        </p>
+        <Link
+          href={copy.footLink.href}
+          className="mt-2 inline-flex text-xs font-extrabold text-enamel-700 underline decoration-enamel-200 underline-offset-2 hover:text-enamel-900"
+        >
+          {copy.footLink.label}
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-enamel-700">
+          {copy.business.title}
+        </p>
+        {selected && open ? (
+          <span className="truncate text-[11px] font-bold text-muted">
+            {copy.business.selectedLabel}: {selected.name}
+          </span>
+        ) : null}
+      </div>
+
+      {selected && !open ? (
+        <div className="mt-2 flex items-center gap-3 rounded-[16px] border border-enamel-200 bg-enamel-50 px-3.5 py-3">
+          <BusinessLogo tenant={selected} size="sm" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-extrabold leading-tight text-ink">{selected.name}</p>
+            <p className="truncate text-xs font-semibold text-muted">
+              {loginKinds[selected.kind] ?? selected.kind} · {tenantPlace(selected)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="shrink-0 text-xs font-extrabold text-enamel-700 underline decoration-enamel-200 underline-offset-2 hover:text-enamel-900"
+          >
+            {copy.business.change}
+          </button>
+        </div>
+      ) : (
+        <div className="mt-2 rounded-[16px] border border-line bg-plaster/60 p-2.5">
+          {tenants.length > 3 ? (
+            <div className="relative mb-2">
+              <Icon
+                name="search"
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
+              />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={copy.business.searchPlaceholder}
+                aria-label={copy.business.searchPlaceholder}
+                autoComplete="off"
+                className="h-10 w-full rounded-full border border-line-strong bg-fresh-coat pl-9 pr-3 text-sm font-semibold text-ink placeholder:text-muted/70 focus:border-enamel-green focus:outline-none focus-visible:outline-2 focus-visible:outline-enamel-green"
+              />
+            </div>
+          ) : null}
+          <div
+            role="listbox"
+            aria-label={copy.business.title}
+            className="flex max-h-[230px] flex-col gap-1.5 overflow-y-auto"
+          >
+            {filtered.length === 0 ? (
+              <p className="px-2 py-3 text-center text-xs font-semibold text-muted">
+                No business matches “{search.trim()}”.
+              </p>
+            ) : (
+              filtered.map((tenant) => {
+                const active = tenant.slug === selectedSlug;
+                return (
+                  <button
+                    key={tenant.id}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    onClick={() => {
+                      onSelect(tenant.slug);
+                      setOpen(false);
+                    }}
+                    className={cx(
+                      "flex w-full items-center gap-3 rounded-[13px] border px-3 py-2.5 text-left transition-colors",
+                      active
+                        ? "border-enamel-500 bg-enamel-50"
+                        : "border-transparent bg-fresh-coat hover:border-line-strong",
+                    )}
+                  >
+                    <BusinessLogo tenant={tenant} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-extrabold leading-tight text-ink">
+                        {tenant.name}
+                      </span>
+                      <span className="mt-0.5 block truncate text-xs font-semibold text-muted">
+                        {loginKinds[tenant.kind] ?? tenant.kind} · {tenantPlace(tenant)}
+                      </span>
+                    </span>
+                    {active ? (
+                      <Icon name="check" className="size-4 shrink-0 text-enamel-700" />
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-ink/5 px-2 py-0.5 text-[10px] font-extrabold text-ink/60">
+                        {copy.business.branches(tenant.branches.length)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function VisualPanel() {
@@ -135,10 +373,12 @@ function LoginFooter() {
 function FormShell({
   tab,
   onTab,
+  picker,
   children,
 }: {
   tab: LoginRoleTab;
   onTab: (tab: LoginRoleTab) => void;
+  picker?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -158,6 +398,8 @@ function FormShell({
           </div>
           <ConnectionPill compact />
         </div>
+
+        {picker}
 
         <div
           role="tablist"
@@ -246,6 +488,8 @@ export function LoginScreen({
 
   const [tab, setTab] = useState<LoginRoleTab>(initialTab);
   const [pendingOwner, setPendingOwner] = useState<PendingOwner | null>(null);
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [autoPicked, setAutoPicked] = useState(false);
 
   // ---- owner form state
   const [email, setEmail] = useState("");
@@ -257,15 +501,33 @@ export function LoginScreen({
 
   // ---- cashier form state
   const [manual, setManual] = useState(initialManual);
-  const [shopCode, setShopCode] = useState("");
-  const [branchId, setBranchId] = useState("");
-  const [userId, setUserId] = useState("");
   const [pin, setPin] = useState("");
   const [cashierError, setCashierError] = useState("");
+
+  const tenantsQuery = usePublicTenants(!offline && !pendingOwner);
+  const tenants = useMemo(() => tenantsQuery.data ?? [], [tenantsQuery.data]);
+  const selectedTenant = tenants.find((tenant) => tenant.slug === selectedSlug) ?? null;
 
   const ownerLogin = useOwnerLogin({});
   const changePassword = useChangeOwnerPassword({});
   const cashierLogin = useCashierLogin({});
+  const staffPinLogin = useStaffPinLogin({});
+
+  // Preselect: the till device's business first, otherwise auto-pick a single shop.
+  useEffect(() => {
+    if (autoPicked || tenants.length === 0) return;
+    const deviceSlug = session.tillDevice?.tenantSlug ?? null;
+    if (deviceSlug && tenants.some((tenant) => tenant.slug === deviceSlug)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSelectedSlug(deviceSlug);
+      setAutoPicked(true);
+      return;
+    }
+    if (tenants.length === 1) {
+      setSelectedSlug(tenants[0]!.slug);
+      setAutoPicked(true);
+    }
+  }, [tenants, session.tillDevice, autoPicked]);
 
   function finishSignIn(
     token: string,
@@ -298,10 +560,15 @@ export function LoginScreen({
   async function onOwnerSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setOwnerError("");
+    if (!selectedTenant) {
+      setOwnerError(copy.owner.noBusiness);
+      return;
+    }
     try {
       const data = await ownerLogin.mutateAsync({
         email: email.trim(),
         password,
+        tenantSlug: selectedTenant.slug,
       });
       const claims = decodeSessionToken(data.token);
       const mustChange =
@@ -322,6 +589,11 @@ export function LoginScreen({
         id: data.user.id,
         name: data.user.name,
         email: data.user.email ?? email.trim(),
+        role: "owner",
+        tenantName: data.tenant.name,
+        tenantSlug: data.tenant.slug,
+        tenantLogoUrl: data.tenant.logoUrl ?? null,
+        tenantKind: data.tenant.kind,
       });
       finishSignIn(data.token, user, nextPath ?? "/dashboard");
     } catch (error) {
@@ -355,6 +627,11 @@ export function LoginScreen({
         id: data.user.id,
         name: data.user.name,
         email: data.user.email ?? pendingOwner.email,
+        role: "owner",
+        tenantName: selectedTenant?.name ?? null,
+        tenantSlug: selectedTenant?.slug ?? null,
+        tenantLogoUrl: selectedTenant?.logoUrl ?? null,
+        tenantKind: selectedTenant?.kind ?? null,
       });
       setPendingOwner(null);
       finishSignIn(data.token, user, nextPath ?? "/dashboard");
@@ -376,42 +653,71 @@ export function LoginScreen({
   async function onCashierSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setCashierError("");
+    const cleanPin = pin.trim();
+    if (!/^\d{4,6}$/.test(cleanPin)) {
+      setCashierError("Enter the 4 to 6 digit PIN your owner gave you.");
+      return;
+    }
+
+    // Till-device convenience: the browser already knows branch + cashier.
     const device = session.tillDevice;
-    const body =
-      device && !manual
-        ? {
-            tenantSlug: device.tenantSlug,
-            branchId: device.branchId,
-            userId: device.userId,
-            pin: pin.trim(),
-          }
-        : {
-            tenantSlug: shopCode.trim(),
-            branchId: branchId.trim(),
-            userId: userId.trim(),
-            pin: pin.trim(),
-          };
-    if (!/^\d{4,6}$/.test(body.pin)) {
-      setCashierError("Enter your 4 to 6 digit PIN.");
+    if (device && !manual) {
+      try {
+        const data = await cashierLogin.mutateAsync({
+          tenantSlug: device.tenantSlug,
+          branchId: device.branchId,
+          userId: device.userId,
+          pin: cleanPin,
+        });
+        const user = sessionUserFromLogin({
+          id: data.user.id,
+          name: data.user.name,
+          email: null,
+          role: "cashier",
+          branchId: data.branch.id,
+          tenantName: data.tenant.name,
+          tenantSlug: data.tenant.slug,
+          tenantLogoUrl: data.tenant.logoUrl ?? null,
+          tenantKind: data.tenant.kind,
+          branchName: data.branch.name,
+        });
+        setPin("");
+        finishSignIn(data.token, user, nextPath ?? "/till");
+      } catch (error) {
+        setCashierError(
+          errorText(error, "That PIN did not match. Check it and try again."),
+        );
+      }
+      return;
+    }
+
+    if (!selectedTenant) {
+      setCashierError(copy.cashier.noBusiness);
       return;
     }
     try {
-      const data = await cashierLogin.mutateAsync(body);
-      const user = {
+      // Staff sign-in needs only the chosen business and the exact PIN.
+      const data = await staffPinLogin.mutateAsync({
+        tenantSlug: selectedTenant.slug,
+        pin: cleanPin,
+      });
+      const user = sessionUserFromLogin({
         id: data.user.id,
         name: data.user.name,
         email: null,
-        role: "cashier" as const,
+        role: "cashier",
         branchId: data.branch.id,
         tenantName: data.tenant.name,
         tenantSlug: data.tenant.slug,
+        tenantLogoUrl: data.tenant.logoUrl ?? null,
+        tenantKind: data.tenant.kind,
         branchName: data.branch.name,
-      };
+      });
       setPin("");
       finishSignIn(data.token, user, nextPath ?? "/till");
     } catch (error) {
       setCashierError(
-        errorText(error, "That PIN did not match. Check it and try again."),
+        errorText(error, "That PIN did not match your business. Check it and try again."),
       );
     }
   }
@@ -448,6 +754,21 @@ export function LoginScreen({
       </PageFrame>
     );
   }
+
+  const picker = (
+    <BusinessPicker
+      tenants={tenants}
+      status={tenantsQuery.status}
+      selectedSlug={selectedSlug}
+      onSelect={(slug) => {
+        setSelectedSlug(slug);
+        setAutoPicked(true);
+        setOwnerError("");
+        setCashierError("");
+      }}
+      onRetry={tenantsQuery.refetch}
+    />
+  );
 
   return (
     <PageFrame>
@@ -541,6 +862,7 @@ export function LoginScreen({
             setOwnerError("");
             setCashierError("");
           }}
+          picker={offline ? undefined : picker}
         >
           {offline ? (
             offlinePanel
@@ -594,7 +916,7 @@ export function LoginScreen({
                 type="submit"
                 size="lg"
                 className="w-full"
-                disabled={ownerLogin.isPending}
+                disabled={ownerLogin.isPending || !selectedTenant}
               >
                 {ownerLogin.isPending
                   ? copy.owner.submittingLabel
@@ -603,6 +925,11 @@ export function LoginScreen({
                   <Icon name="arrow-right" className="size-5" />
                 ) : null}
               </Button>
+              {!selectedTenant && tenants.length > 0 ? (
+                <p className="text-center text-xs font-bold text-muted">
+                  {copy.owner.noBusiness}
+                </p>
+              ) : null}
             </form>
           ) : (
             <div className="flex flex-col gap-3.5">
@@ -700,74 +1027,10 @@ export function LoginScreen({
                   onSubmit={onCashierSubmit}
                   noValidate
                 >
-                  {!session.tillDevice ? (
-                    <div className="rounded-[14px] border border-line bg-plaster/70 px-3.5 py-3">
-                      <p className="text-sm font-extrabold text-ink">
-                        {copy.cashier.deviceEmptyTitle}
-                      </p>
-                      <p className="mt-1 text-xs leading-relaxed text-muted">
-                        {copy.cashier.deviceEmptyBody}
-                      </p>
-                    </div>
-                  ) : (
-                    <p className="text-xs leading-relaxed text-muted">
-                      {copy.cashier.manualHelp}
-                    </p>
-                  )}
-                  <Field
-                    label={copy.cashier.tenantSlugLabel}
-                    htmlFor="cashier-shop"
-                  >
-                    <input
-                      id="cashier-shop"
-                      type="text"
-                      autoCapitalize="none"
-                      autoComplete="off"
-                      spellCheck={false}
-                      className={inputClass}
-                      placeholder={copy.cashier.tenantSlugPlaceholder}
-                      value={shopCode}
-                      onChange={(event) => setShopCode(event.target.value)}
-                    />
-                  </Field>
-                  <Field
-                    label={copy.cashier.branchIdLabel}
-                    htmlFor="cashier-branch"
-                  >
-                    <input
-                      id="cashier-branch"
-                      type="text"
-                      autoCapitalize="none"
-                      autoComplete="off"
-                      spellCheck={false}
-                      className={cx(inputClass, "font-mono text-sm")}
-                      placeholder={copy.cashier.branchIdPlaceholder}
-                      value={branchId}
-                      onChange={(event) =>
-                        setBranchId(event.target.value.trim())
-                      }
-                    />
-                  </Field>
-                  <Field
-                    label={copy.cashier.userIdLabel}
-                    htmlFor="cashier-user"
-                  >
-                    <input
-                      id="cashier-user"
-                      type="text"
-                      autoCapitalize="none"
-                      autoComplete="off"
-                      spellCheck={false}
-                      className={cx(inputClass, "font-mono text-sm")}
-                      placeholder={copy.cashier.userIdPlaceholder}
-                      value={userId}
-                      onChange={(event) => setUserId(event.target.value.trim())}
-                    />
-                  </Field>
                   <Field
                     label={copy.cashier.pinLabel}
                     htmlFor="cashier-pin-manual"
-                    hint={copy.cashier.manualHelp}
+                    hint={copy.cashier.pinHelp}
                   >
                     <input
                       id="cashier-pin-manual"
@@ -793,7 +1056,7 @@ export function LoginScreen({
                   {cashierError ? (
                     <Notice
                       tone={
-                        isOfflineError(cashierLogin.error) ? "amber" : "brick"
+                        isOfflineError(staffPinLogin.error) ? "amber" : "brick"
                       }
                     >
                       {cashierError}
@@ -803,15 +1066,20 @@ export function LoginScreen({
                     type="submit"
                     size="lg"
                     className="w-full"
-                    disabled={cashierLogin.isPending}
+                    disabled={staffPinLogin.isPending || !selectedTenant}
                   >
-                    {cashierLogin.isPending
+                    {staffPinLogin.isPending
                       ? copy.cashier.submittingLabel
                       : copy.cashier.submitLabel}
-                    {!cashierLogin.isPending ? (
+                    {!staffPinLogin.isPending ? (
                       <Icon name="arrow-right" className="size-5" />
                     ) : null}
                   </Button>
+                  {!selectedTenant && tenants.length > 0 ? (
+                    <p className="text-center text-xs font-bold text-muted">
+                      {copy.cashier.noBusiness}
+                    </p>
+                  ) : null}
                   {session.tillDevice ? (
                     <button
                       type="button"
@@ -821,7 +1089,7 @@ export function LoginScreen({
                       }}
                       className="text-sm font-bold text-muted underline decoration-line-strong underline-offset-2 hover:text-ink"
                     >
-                      Use this till ({session.tillDevice.branchName} ·{" "}
+                      {copy.cashier.useThisTill} ({session.tillDevice.branchName} ·{" "}
                       {session.tillDevice.userName})
                     </button>
                   ) : null}

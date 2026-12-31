@@ -101,6 +101,7 @@ describe("navigation by role", () => {
     expect(ownerItems.map((item) => item.id)).toEqual([
       "dashboard",
       "till",
+      "profile",
       "branches",
       "staff",
       "catalogue",
@@ -124,8 +125,8 @@ describe("navigation by role", () => {
     expect(canAccessOwnerDesk("owner")).toBe(true);
   });
 
-  it("labels the roles as Manager and Cashier", () => {
-    expect(ROLE_LABELS).toEqual({ owner: "Manager", cashier: "Cashier" });
+  it("labels the roles as Owner and Cashier", () => {
+    expect(ROLE_LABELS).toEqual({ owner: "Owner", cashier: "Cashier" });
   });
 
   it("classifies owner-only and shared protected paths by full segment", () => {

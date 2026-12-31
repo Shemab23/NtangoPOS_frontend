@@ -67,6 +67,16 @@ export const navigation: { groups: readonly NavGroup[] } = {
       label: "Shop desk",
       items: [
         {
+          id: "profile",
+          label: "Business profile",
+          shortLabel: "Profile",
+          href: "/owner?tab=profile",
+          icon: "owner",
+          description: "Your shop name, kind, logo and contact details used across the app.",
+          roles: OWNER_ONLY,
+          tab: "profile",
+        },
+        {
           id: "branches",
           label: "Branches",
           shortLabel: "Branches",
@@ -92,7 +102,7 @@ export const navigation: { groups: readonly NavGroup[] } = {
           shortLabel: "Catalogue",
           href: "/owner?tab=catalogue",
           icon: "tag",
-          description: "Products, prices, unit icons and VAT groups.",
+          description: "Products, prices, categories and VAT groups.",
           roles: OWNER_ONLY,
           tab: "catalogue",
         },
@@ -138,11 +148,11 @@ export const navigation: { groups: readonly NavGroup[] } = {
         },
         {
           id: "plan",
-          label: "Plan & device",
+          label: "Plan & change log",
           shortLabel: "Plan",
           href: "/owner?tab=plan",
           icon: "settings",
-          description: "Plan flags, offline sync, backups and the change log.",
+          description: "Plan flags, connection status, public listing and the change log.",
           roles: OWNER_ONLY,
           tab: "plan",
         },
@@ -179,7 +189,7 @@ export function canAccessOwnerDesk(role: SessionRole): boolean {
 
 /** Labels for each role, used in the shell, dashboard and login. */
 export const ROLE_LABELS: Record<SessionRole, string> = {
-  owner: "Manager",
+  owner: "Owner",
   cashier: "Cashier",
 };
 

@@ -109,36 +109,44 @@ describe("password rule", () => {
 });
 
 describe("login screen", () => {
-  it("defaults to the manager/owner tab with email and password fields", () => {
+  it("defaults to the owner tab with the business picker, email and password fields", () => {
     const html = renderLogin(<LoginScreen />);
     expect(html).toContain(loginContent.title);
-    expect(html).toContain("Manager / Owner");
-    expect(html).toContain("Cashier");
+    expect(html).toContain("Owner / Admin");
+    expect(html).toContain("Start to work");
     expect(html).toContain(loginContent.owner.title);
+    expect(html).toContain(loginContent.owner.description);
     expect(html).toContain(loginContent.owner.emailLabel);
     expect(html).toContain(loginContent.owner.passwordLabel);
     expect(html).toContain(loginContent.owner.submitLabel);
     expect(html).toContain(loginContent.footNote);
     expect(html).toContain('href="/#contact"');
     expect(html).toContain(loginContent.backHome);
-    expect(html).not.toContain(loginContent.cashier.title);
+    // The shared business picker is the first step of sign-in.
+    expect(html).toContain(loginContent.business.loading);
+    expect(html).toMatch(/id="login-tab-owner"[^>]*aria-selected="true"/);
+    expect(html).not.toContain(loginContent.owner.noBusiness);
+    expect(html).not.toContain(loginContent.cashier.description);
   });
 
-  it("explains the manual cashier fields when no till is set up on this browser", () => {
+  it("asks staff for only their PIN when no till is bound to this browser", () => {
     const html = renderLogin(<LoginScreen initialTab="cashier" />);
     expect(html).toContain(loginContent.cashier.title);
-    expect(html).toContain(loginContent.cashier.deviceEmptyTitle);
-    expect(html).toContain(loginContent.cashier.tenantSlugLabel);
-    expect(html).toContain(loginContent.cashier.branchIdLabel);
-    expect(html).toContain(loginContent.cashier.userIdLabel);
+    expect(html).toContain(loginContent.cashier.description);
+    expect(html).toContain(`id="cashier-pin-manual"`);
     expect(html).toContain(loginContent.cashier.pinLabel);
+    expect(html).toContain(loginContent.cashier.pinHelp);
     expect(html).toContain(loginContent.cashier.submitLabel);
+    expect(html).toMatch(/id="login-tab-cashier"[^>]*aria-selected="true"/);
+    // Only the PIN is asked for — never a shop code, branch ID or cashier ID.
+    expect(html).not.toContain(`id="cashier-shop"`);
+    expect(html).not.toContain(`id="cashier-branch"`);
+    expect(html).not.toContain(`id="cashier-user"`);
     expect(html).not.toContain(loginContent.cashier.deviceTitle);
-    // No "use this till" button when nothing is saved.
     expect(html).not.toContain("Use this till (");
   });
 
-  it("shows only the PIN field when a manager bound a till to this browser", () => {
+  it("shows only the PIN field when an owner bound a till to this browser", () => {
     const storage = memoryStorage({ [TILL_STORAGE_KEY]: JSON.stringify(tillDevice) });
     const html = renderLogin(<LoginScreen initialTab="cashier" />, storage);
     expect(html).toContain(loginContent.cashier.deviceTitle);
@@ -147,19 +155,24 @@ describe("login screen", () => {
     expect(html).toContain(loginContent.cashier.pinLabel);
     expect(html).toContain(loginContent.cashier.submitLabel);
     expect(html).toContain(loginContent.cashier.changeDevice);
-    // The manual shop code / branch ID / cashier ID fields are hidden by default.
+    expect(html).toContain(`id="cashier-pin"`);
+    // The shared business picker is still the first step for the staff tab.
+    expect(html).toContain(loginContent.business.loading);
+    // The manual PIN form is hidden while the bound till is active.
+    expect(html).not.toContain(`id="cashier-pin-manual"`);
     expect(html).not.toContain(`id="cashier-shop"`);
     expect(html).not.toContain(`id="cashier-branch"`);
     expect(html).not.toContain(`id="cashier-user"`);
   });
 
-  it("can switch a bound till into manual entry", () => {
+  it("can switch a bound till back to picking the business and PIN manually", () => {
     const storage = memoryStorage({ [TILL_STORAGE_KEY]: JSON.stringify(tillDevice) });
     const html = renderLogin(<LoginScreen initialTab="cashier" initialManual />, storage);
-    expect(html).toContain(loginContent.cashier.manualHelp);
-    expect(html).toContain(`id="cashier-shop"`);
-    expect(html).toContain(`id="cashier-branch"`);
-    expect(html).toContain(`id="cashier-user"`);
+    expect(html).toContain(loginContent.cashier.pinHelp);
+    expect(html).toContain(`id="cashier-pin-manual"`);
+    expect(html).not.toContain(`id="cashier-shop"`);
+    expect(html).not.toContain(`id="cashier-branch"`);
+    expect(html).not.toContain(`id="cashier-user"`);
     expect(html).toContain("Use this till (Downtown HQ · Aline Uwase)");
   });
 
@@ -209,6 +222,8 @@ describe("session storage helpers", () => {
     branchId: IDS.branchDowntown,
     tenantName: "ANME Trading Group (Demo)",
     tenantSlug: "anme-trading-demo",
+    tenantLogoUrl: null,
+    tenantKind: null,
     branchName: "Downtown HQ",
   };
 
@@ -268,7 +283,29 @@ describe("session storage helpers", () => {
       branchId: null,
       tenantName: null,
       tenantSlug: null,
+      tenantLogoUrl: null,
+      tenantKind: null,
       branchName: null,
+    });
+  });
+
+  it("keeps the tenant name, kind and R2 logo on the session user", () => {
+    expect(
+      sessionUserFromLogin({
+        id: IDS.cashier,
+        name: "Jean Claude",
+        email: "owner@anme-demo.rw",
+        role: "owner",
+        tenantName: "ANME Trading Group",
+        tenantSlug: "anme-trading",
+        tenantLogoUrl: "https://cdn.example.test/anme.webp",
+        tenantKind: "grocery",
+      }),
+    ).toMatchObject({
+      tenantName: "ANME Trading Group",
+      tenantSlug: "anme-trading",
+      tenantLogoUrl: "https://cdn.example.test/anme.webp",
+      tenantKind: "grocery",
     });
   });
 });

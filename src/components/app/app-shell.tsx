@@ -11,9 +11,10 @@ import {
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { clearApiCache } from "@/api/cache";
+import { useTenant } from "@/api/tenant";
 import { Brand } from "@/components/brand";
 import { Icon } from "@/components/icons";
-import { buttonClass, cx } from "@/components/ui";
+import { cx } from "@/components/ui";
 import {
   ConnectionPill,
   ConnectionPill_Offline,
@@ -36,9 +37,10 @@ function isItemActive(
 function OwnerTabProbe({ onTab }: { onTab: (tab: string) => void }) {
   const params = useSearchParams();
   const tab = params?.get("tab");
+  const pathname = usePathname() ?? "";
   useEffect(() => {
-    if (tab) onTab(tab);
-  }, [tab, onTab]);
+    if (pathname.startsWith("/owner")) onTab(tab ?? "profile");
+  }, [tab, pathname, onTab]);
   return null;
 }
 
@@ -124,7 +126,7 @@ function ShellSkeleton({
         {[0, 1, 2, 3, 4, 5].map((index) => (
           <div key={index} className="skeleton h-10 w-full rounded-[12px]" />
         ))}
-        <div className="mt-auto skeleton h-16 w-full rounded-[14px]" />
+        <div className="mt-auto skeleton h-10 w-full rounded-full" />
       </aside>
       <div className="flex min-h-dvh flex-col">
         <div className="flex h-16 items-center justify-between border-b border-line px-4">
@@ -148,6 +150,19 @@ function ShellSkeleton({
   );
 }
 
+function initialsFor(name: string): string {
+  const words = name
+    .replace(/\(.*?\)/g, " ")
+    .split(/\s+/)
+    .map((word) => word.replace(/[^A-Za-z0-9]/g, ""))
+    .filter(Boolean);
+  if (words.length === 0) return "N";
+  return words
+    .slice(0, 2)
+    .map((word) => word[0]!.toUpperCase())
+    .join("");
+}
+
 function AppShellInner({
   children,
   offlinePreview = false,
@@ -160,8 +175,11 @@ function AppShellInner({
   const queryClient = useQueryClient();
   const session = useSession();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [ownerTab, setOwnerTab] = useState("branches");
+  const [ownerTab, setOwnerTab] = useState("profile");
   const handleOwnerTab = useCallback((tab: string) => setOwnerTab(tab), []);
+  const role = session.role;
+  const tenantQuery = useTenant(role === "owner");
+  const tenant = tenantQuery.data ?? null;
 
   function isTillGracePath(pathname: string): boolean {
     return (
@@ -190,8 +208,6 @@ function AppShellInner({
       document.body.style.overflow = previous;
     };
   }, [drawerOpen]);
-
-  const role = session.role;
 
   const tillGrace =
     session.status !== "authenticated" &&
@@ -232,16 +248,6 @@ function AppShellInner({
 
   if (
     !session.hydrated ||
-    (session.status !== "authenticated" && !tillGrace) ||
-    !effectiveRole ||
-    mustChangePassword ||
-    blockedForRole
-  ) {
-    return <ShellSkeleton />;
-  }
-
-  if (
-    !session.hydrated ||
     session.status !== "authenticated" ||
     !role ||
     mustChangePassword ||
@@ -257,7 +263,10 @@ function AppShellInner({
   const pageLabel = activeItem?.label ?? "NtangoPOS";
   const roleLabel = ROLE_LABELS[role];
   const userName = session.user?.name ?? "Signed in";
-  const shopName = session.user?.tenantName ?? null;
+  const shopName = tenant?.name ?? session.user?.tenantName ?? null;
+  const logoUrl = tenant?.logoUrl ?? session.user?.tenantLogoUrl ?? null;
+  const isOwner = role === "owner";
+  const profileHref = "/owner?tab=profile";
 
   function handleSignOut() {
     session.signOut();
@@ -266,25 +275,68 @@ function AppShellInner({
     router.replace("/login");
   }
 
-  const userCard = (
-    <div className="flex items-center gap-3 rounded-[14px] border border-line bg-plaster/70 px-3 py-2.5">
+  const logoTile = (size: "sm" | "md") =>
+    logoUrl ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={logoUrl}
+        alt={shopName ? `${shopName} logo` : "Business logo"}
+        className={cx(
+          "shrink-0 rounded-[11px] border border-line bg-fresh-coat object-cover",
+          size === "sm" ? "size-9" : "size-10",
+        )}
+      />
+    ) : (
       <span
         aria-hidden="true"
-        className="grid size-9 shrink-0 place-items-center rounded-full bg-enamel-100 font-display text-sm font-extrabold text-enamel-800"
+        className={cx(
+          "grid shrink-0 place-items-center rounded-[11px] bg-enamel-100 font-display font-extrabold text-enamel-800",
+          size === "sm" ? "size-9 text-xs" : "size-10 text-sm",
+        )}
       >
-        {userName.trim().slice(0, 1).toUpperCase() || "N"}
+        {initialsFor(shopName ?? userName)}
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-extrabold leading-tight text-ink">
-          {userName}
-        </p>
-        <p className="truncate text-[11px] font-bold uppercase tracking-[0.08em] text-muted">
-          {roleLabel}
-          {shopName ? ` · ${shopName}` : ""}
-        </p>
-      </div>
-    </div>
-  );
+    );
+
+  /** Owner identity chip in the top bar: name + logo + role. Opens business profile. */
+  const identityChip = (compact = false) => {
+    const inner = (
+      <>
+        {logoTile(compact ? "sm" : "md")}
+        <span className="min-w-0 text-left leading-tight">
+          <span className="block max-w-[11rem] truncate text-sm font-extrabold text-ink">
+            {userName}
+          </span>
+          <span className="block text-[11px] font-extrabold uppercase tracking-[0.08em] text-enamel-700">
+            {roleLabel}
+            {shopName ? (
+              <span className="font-bold normal-case tracking-normal text-muted">
+                {" "}
+                · {shopName}
+              </span>
+            ) : null}
+          </span>
+        </span>
+        {isOwner ? (
+          <Icon name="chevron-down" className="hidden size-4 shrink-0 text-muted sm:block" />
+        ) : null}
+      </>
+    );
+    const base =
+      "flex items-center gap-2.5 rounded-full border border-line bg-fresh-coat py-1.5 pl-1.5 pr-3 transition-colors";
+    return isOwner ? (
+      <Link
+        href={profileHref}
+        title="Open business profile settings"
+        aria-label={`${userName}, ${roleLabel} — open business profile`}
+        className={cx(base, "hover:border-ink")}
+      >
+        {inner}
+      </Link>
+    ) : (
+      <div className={base}>{inner}</div>
+    );
+  };
 
   return (
     <div className="min-h-dvh bg-plaster lg:grid lg:grid-cols-[272px_minmax(0,1fr)]">
@@ -292,7 +344,7 @@ function AppShellInner({
         <OwnerTabProbe onTab={handleOwnerTab} />
       </Suspense>
 
-      {/* Large screens: sidebar */}
+      {/* Large screens: sidebar with navigation and only a Logout at the bottom */}
       <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r border-line bg-fresh-coat px-4 py-4 lg:flex">
         <Brand href="/dashboard" className="px-1" />
         <nav
@@ -315,25 +367,15 @@ function AppShellInner({
           ))}
         </nav>
 
-        <div className="mt-5 flex flex-col gap-2.5 border-t border-line pt-4">
-          <ShellPill offlinePreview={offlinePreview} />
-          {userCard}
+        <div className="mt-5 border-t border-line pt-4">
           <button
             type="button"
             onClick={handleSignOut}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-line-strong bg-fresh-coat px-4 text-sm font-bold text-ink transition-colors hover:border-ink"
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-line-strong bg-fresh-coat px-4 text-sm font-bold text-ink transition-colors hover:border-ink"
           >
             <Icon name="logout" className="size-4" />
-            Sign out
+            Logout
           </button>
-          <div className="flex items-center justify-between px-1 text-[11px] font-semibold text-muted">
-            <Link href="/" className="hover:text-ink">
-              Home
-            </Link>
-            <Link href="/partners" className="hover:text-ink">
-              Partner shops
-            </Link>
-          </div>
         </div>
       </aside>
 
@@ -345,22 +387,16 @@ function AppShellInner({
               <Brand href="/dashboard" />
             </div>
             <div className="hidden min-w-0 lg:block">
-              <p className="truncate font-display text-xl font-extrabold tracking-[-0.02em] text-ink">
-                {pageLabel}
-              </p>
+              {!pathname.startsWith("/owner") ? (
+                <p className="truncate font-display text-xl font-extrabold tracking-[-0.02em] text-ink">
+                  {pageLabel}
+                </p>
+              ) : null}
             </div>
 
             <div className="ml-auto flex items-center gap-2">
+              <div className="hidden sm:block">{identityChip()}</div>
               <ShellPill offlinePreview={offlinePreview} compact />
-              <button
-                type="button"
-                aria-label="Sign out"
-                title="Sign out"
-                onClick={handleSignOut}
-                className="hidden size-10 place-items-center rounded-full border border-line-strong bg-fresh-coat text-ink transition-colors hover:border-ink lg:grid"
-              >
-                <Icon name="logout" className="size-4" />
-              </button>
               <button
                 type="button"
                 aria-expanded={drawerOpen}
@@ -417,6 +453,7 @@ function AppShellInner({
       {/* Phones: slide-in drawer */}
       {drawerOpen ? (
         <div
+          id="app-mobile-drawer"
           className="fixed inset-0 z-50 md:hidden"
           role="dialog"
           aria-modal="true"
@@ -442,6 +479,10 @@ function AppShellInner({
               </button>
             </div>
 
+            <div className="mt-4" onClick={() => setDrawerOpen(false)}>
+              {identityChip()}
+            </div>
+
             <nav
               aria-label="Mobile navigation"
               className="mt-5 flex flex-1 flex-col gap-5"
@@ -463,32 +504,15 @@ function AppShellInner({
               ))}
             </nav>
 
-            <div className="mt-5 flex flex-col gap-2.5 border-t border-line pt-4">
-              {userCard}
+            <div className="mt-5 border-t border-line pt-4">
               <button
                 type="button"
                 onClick={handleSignOut}
-                className={buttonClass("secondary", "md", "w-full")}
+                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-line-strong bg-fresh-coat px-4 text-sm font-bold text-ink transition-colors hover:border-ink"
               >
                 <Icon name="logout" className="size-4" />
-                Sign out
+                Logout
               </button>
-              <div className="flex items-center justify-between px-1 text-xs font-semibold text-muted">
-                <Link
-                  href="/"
-                  onClick={() => setDrawerOpen(false)}
-                  className="hover:text-ink"
-                >
-                  Public home
-                </Link>
-                <Link
-                  href="/partners"
-                  onClick={() => setDrawerOpen(false)}
-                  className="hover:text-ink"
-                >
-                  Partner shops
-                </Link>
-              </div>
             </div>
           </div>
         </div>

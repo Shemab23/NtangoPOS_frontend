@@ -202,15 +202,24 @@ export function PartnerHeader({ partner }: { partner: PublicPartnerDetail }) {
       <div className="relative flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <div className="flex items-start gap-4">
-            <span
-              aria-hidden="true"
-              className="grid size-14 shrink-0 place-items-center rounded-[16px] bg-amber font-display text-lg font-extrabold text-ink"
-            >
-              {initialsFor(partner.name)}
-            </span>
+            {partner.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={partner.logoUrl}
+                alt={`${partner.name} logo`}
+                className="size-14 shrink-0 rounded-[16px] border border-plaster/20 bg-fresh-coat object-cover"
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="grid size-14 shrink-0 place-items-center rounded-[16px] bg-amber font-display text-lg font-extrabold text-ink"
+              >
+                {initialsFor(partner.name)}
+              </span>
+            )}
             <div className="min-w-0">
               <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-amber-300">
-                {copy.eyebrow}
+                {copy.eyebrow} · {copy.kinds[partner.kind] ?? partner.kind}
               </p>
               <h1 className="mt-1 font-display text-3xl font-extrabold leading-[0.98] tracking-[-0.03em] sm:text-4xl">
                 {partner.name}

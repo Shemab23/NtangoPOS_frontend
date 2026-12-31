@@ -39,13 +39,16 @@ describe("public home page", () => {
     expect(html).toContain('href="#contact"');
   });
 
-  it("shows the static till preview card with the sample RWF sale and badges", () => {
-    expect(html).toContain("Till preview");
-    expect(html).toContain("1,300");
-    expect(html).toContain("RWF");
-    expect(html).toContain("USSD QR ready");
-    expect(html).toContain("Offline Ready");
+  it("uses the R2 hero image with centred copy and keeps the message visible", () => {
     expect(html).toContain(homeHero.image.srcBetter);
+    expect(html).toContain(homeHero.image.alt);
+    // The overlay stays light: no near-solid dark scrim over the photo.
+    expect(html).not.toContain("from-ink/90");
+    expect(html).not.toContain("bg-ink/80");
+    // The old static sample till card is gone from the marketing page.
+    expect(html).not.toContain("Till preview");
+    expect(html).not.toContain("USSD QR ready");
+    expect(html).not.toContain("Offline Ready");
   });
 
   it("lists the four What You Get cards", () => {
@@ -95,7 +98,9 @@ describe("public home page", () => {
     );
     expect(html).toContain('href="tel:+250788000000"');
     expect(html).toContain('href="mailto:hello@ntangopos.rw');
-    expect(html).toContain(homeHero.image.srcBetter);
+    expect(html).toContain(homeContact.image.srcBetter);
+    // Visitors can report a bug or something that happened to a visiting client.
+    expect(html).toContain("Report a bug or something that happened to a visiting client");
   });
 
   it("has the footer with the brand line and the Owner / Cashier Login link", () => {
@@ -121,7 +126,8 @@ describe("home sections render on their own (actual + loading + offline)", () =>
       "Works Offline First",
     );
     expect(renderToStaticMarkup(<HomeSteps />)).toContain("Reach Out");
-    expect(renderToStaticMarkup(<HomeContact />)).toContain(homeContact.notice);
+    // The contact section includes the report form, which is wired to the API query client.
+    expect(renderHome(<HomeContact />)).toContain(homeContact.notice);
   });
 
   it("partner band shows live shops, loading skeletons and an offline notice", () => {

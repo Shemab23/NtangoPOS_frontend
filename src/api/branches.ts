@@ -12,9 +12,11 @@ import {
   branchesResponseSchema,
   closeBranchBodySchema,
   createBranchBodySchema,
+  deleteResponseSchema,
   updateBranchBodySchema,
   type BranchDto,
   type CreateBranchBody,
+  type DeleteResponse,
   type UpdateBranchBody,
 } from "./schemas";
 
@@ -54,6 +56,14 @@ export function closeBranchRequest(id: string): Promise<BranchDto> {
   }).then((response) => response.branch);
 }
 
+export function deleteBranchRequest(id: string): Promise<DeleteResponse> {
+  return apiRequest({
+    method: "DELETE",
+    path: `/api/branches/${encodeURIComponent(id)}`,
+    responseSchema: deleteResponseSchema,
+  });
+}
+
 export function useBranches(enabled = true) {
   return useApiQuery({
     key: keys.branches(),
@@ -83,6 +93,14 @@ export function useCloseBranch() {
   const invalidate = useInvalidateApi();
   return useApiMutation<BranchDto, string>({
     mutationFn: closeBranchRequest,
+    onSuccess: () => invalidate(keys.branches()),
+  });
+}
+
+export function useDeleteBranch() {
+  const invalidate = useInvalidateApi();
+  return useApiMutation<DeleteResponse, string>({
+    mutationFn: deleteBranchRequest,
     onSuccess: () => invalidate(keys.branches()),
   });
 }

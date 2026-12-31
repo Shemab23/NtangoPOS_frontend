@@ -13,12 +13,16 @@ import {
   meResponseSchema,
   ownerLoginBodySchema,
   ownerLoginResponseSchema,
+  staffPinLoginBodySchema,
+  staffPinLoginResponseSchema,
   type CashierLoginBody,
   type CashierLoginResponse,
   type ChangePasswordBody,
   type ChangePasswordResponse,
   type OwnerLoginBody,
   type OwnerLoginResponse,
+  type StaffPinLoginBody,
+  type StaffPinLoginResponse,
 } from "./schemas";
 
 export function loginOwnerRequest(body: OwnerLoginBody): Promise<OwnerLoginResponse> {
@@ -57,6 +61,17 @@ export function loginCashierRequest(body: CashierLoginBody): Promise<CashierLogi
   });
 }
 
+export function loginStaffPinRequest(body: StaffPinLoginBody): Promise<StaffPinLoginResponse> {
+  return apiRequest({
+    method: "POST",
+    path: "/api/auth/staff/login",
+    body,
+    bodySchema: staffPinLoginBodySchema,
+    responseSchema: staffPinLoginResponseSchema,
+    auth: false,
+  });
+}
+
 export function fetchMe(token?: string | null) {
   // GET /api/auth/me → { auth: claims }
   return apiRequest({
@@ -90,6 +105,15 @@ export function useCashierLogin(options: {
 }) {
   return useApiMutation<CashierLoginResponse, CashierLoginBody>({
     mutationFn: loginCashierRequest,
+    onSuccess: options.onSuccess,
+  });
+}
+
+export function useStaffPinLogin(options: {
+  onSuccess?: (data: StaffPinLoginResponse, variables: StaffPinLoginBody) => void | Promise<void>;
+}) {
+  return useApiMutation<StaffPinLoginResponse, StaffPinLoginBody>({
+    mutationFn: loginStaffPinRequest,
     onSuccess: options.onSuccess,
   });
 }

@@ -11,7 +11,8 @@ export interface LoginTab {
 export const loginContent = {
   eyebrow: "Welcome back",
   title: "Sign in to your shop.",
-  subtitle: "Managers see the whole shop. Cashiers go straight to the till they are bound to.",
+  subtitle:
+    "Choose your business, then sign in as the owner with your email and password, or start to work with the staff PIN your owner gave you.",
   image: {
     src: "/images/home/contact-placeholder.svg",
     alt: "A neighbourhood shopfront in Kigali",
@@ -19,34 +20,51 @@ export const loginContent = {
   tabs: [
     {
       id: "owner",
-      label: "Manager / Owner",
+      label: "Owner / Admin",
       hint: "Email and password",
     },
     {
       id: "cashier",
-      label: "Cashier",
-      hint: "Branch and 4-digit PIN",
+      label: "Start to work",
+      hint: "Staff PIN only",
     },
   ] as const satisfies readonly LoginTab[],
+  business: {
+    title: "Choose your business",
+    hint: "Pick the shop you work for. The same choice is used for owner and staff sign-in.",
+    searchPlaceholder: "Search your business or area",
+    loading: "Loading businesses…",
+    emptyTitle: "No business is set up yet",
+    emptyBody:
+      "NtangoPOS accounts are created by hand for each shop. Contact us and we will set up your business first.",
+    errorTitle: "We could not load the business list",
+    errorBody: "Check your connection and try again.",
+    retry: "Try again",
+    branches: (count: number) => `${count} ${count === 1 ? "branch" : "branches"}`,
+    selectedLabel: "Selected business",
+    change: "Change business",
+  },
   owner: {
-    title: "Manager sign in",
+    title: "Owner sign in",
     description: "Use the owner email and password from your NtangoPOS setup.",
     emailLabel: "Email address",
     emailPlaceholder: "owner@yourshop.rw",
     passwordLabel: "Password",
     passwordPlaceholder: "Your password",
-    submitLabel: "Sign in to dashboard",
+    submitLabel: "Sign in as owner",
     submittingLabel: "Signing in…",
+    noBusiness: "Choose your business above first.",
   },
   cashier: {
-    title: "Cashier sign in",
-    description: "Pick this till's branch and your name, then enter your PIN.",
+    title: "Start to work",
+    description: "Enter the exact PIN your owner gave you. Nothing else is needed.",
     deviceTitle: "This till device",
     deviceEmptyTitle: "No till set up on this browser yet",
     deviceEmptyBody:
-      "A manager sets up each till once: sign in as a manager on this device, open the dashboard and choose the branch and cashier for this till. Then cashiers only need their PIN here.",
+      "An owner can set up a till device from the dashboard for one-tap PIN sign-in. Otherwise just enter the staff PIN your owner gave you.",
     manualToggle: "Enter till details manually",
-    manualHelp: "Only needed when the manager gave you the shop code, branch ID and cashier ID directly.",
+    manualHelp:
+      "Enter your staff PIN only. The owner sets each person's PIN in Staff & PINs and tells you the exact digits.",
     tenantSlugLabel: "Shop code",
     tenantSlugPlaceholder: "e.g. our-shop-demo",
     branchLabel: "Branch",
@@ -57,12 +75,15 @@ export const loginContent = {
     branchIdPlaceholder: "Branch UUID",
     userIdLabel: "Cashier ID",
     userIdPlaceholder: "Cashier UUID",
-    pinLabel: "PIN",
+    pinLabel: "Staff PIN",
     pinPlaceholder: "4–6 digits",
-    submitLabel: "Open the till",
+    pinHelp: "The exact PIN your owner gave you.",
+    submitLabel: "Start to work",
     submittingLabel: "Checking PIN…",
     noCashiers: "No active cashiers at this branch yet.",
-    changeDevice: "Use a different till",
+    changeDevice: "Use a different business or till",
+    useThisTill: "Use this till",
+    noBusiness: "Choose your business above first.",
   },
   changePassword: {
     title: "Choose your own password",
@@ -87,6 +108,18 @@ export const loginContent = {
   footLink: { label: "Get NtangoPOS set up", href: "/#contact" },
   backHome: "Back to home",
 } as const;
+
+export const loginKinds: Record<string, string> = {
+  grocery: "Grocery",
+  pharmacy: "Pharmacy",
+  restaurant: "Restaurant",
+  boutique: "Boutique",
+  electronics: "Electronics",
+  cosmetics: "Cosmetics",
+  stationery: "Stationery",
+  hardware: "Hardware",
+  other: "Shop",
+};
 
 export const passwordRule = {
   minLength: 10,

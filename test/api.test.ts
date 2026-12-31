@@ -11,8 +11,16 @@ import {
   writeCached,
 } from "@/api/cache";
 import { fetchPartner, fetchPartners } from "@/api/partners";
-import { loginOwnerRequest } from "@/api/auth";
-import { ownerLoginBodySchema, partnersResponseSchema, partnerResponseSchema } from "@/api/schemas";
+import { loginOwnerRequest, loginStaffPinRequest } from "@/api/auth";
+import { createContactReportRequest, fetchPublicTenants } from "@/api/public";
+import {
+  createContactReportBodySchema,
+  ownerLoginBodySchema,
+  partnersResponseSchema,
+  partnerResponseSchema,
+  publicTenantsResponseSchema,
+  staffPinLoginBodySchema,
+} from "@/api/schemas";
 import { IDS, partnerDetail, partnerSummary } from "./fixtures";
 
 afterEach(() => {
@@ -304,6 +312,15 @@ describe("owner login request", () => {
         token: "a.b.c",
         mustChangePassword: true,
         user: { id: IDS.cashier, tenantId: IDS.tenant, name: "Jean Claude", email: "owner@anme-demo.rw", role: "owner", isActive: true },
+        tenant: {
+          id: IDS.tenant,
+          name: "ANME Trading Group",
+          slug: "anme-trading",
+          kind: "grocery",
+          logoUrl: null,
+          businessAddress: "KN 3 Rd, Kigali",
+          branches: [{ id: IDS.branchDowntown, name: "Downtown HQ", location: "KN 3 Rd" }],
+        },
       }),
     );
     const original = globalThis.fetch;
@@ -324,6 +341,102 @@ describe("owner login request", () => {
     expect(init.method).toBe("POST");
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
     expect(JSON.parse(String(init.body))).toEqual({ email: "owner@anme-demo.rw", password: "DemoOwner2026!" });
+  });
+});
+
+describe("public tenants, staff PIN login and contact reports", () => {
+  const publicTenant = {
+    id: IDS.tenant,
+    name: "ANME Trading Group",
+    slug: "anme-trading",
+    kind: "grocery",
+    logoUrl: "https://cdn.example.test/anme.webp",
+    businessAddress: "KN 3 Rd, Kigali",
+    branches: [{ id: IDS.branchDowntown, name: "Downtown HQ", location: "KN 3 Rd" }],
+  };
+
+  it("accepts the public tenant picker payload without exposing private settings", () => {
+    const parsed = publicTenantsResponseSchema.parse({ tenants: [publicTenant] });
+    expect(parsed.tenants[0]).toMatchObject({ slug: "anme-trading", kind: "grocery" });
+    expect(publicTenantsResponseSchema.safeParse({ tenants: [{ ...publicTenant, branches: "none" }] }).success).toBe(false);
+  });
+
+  it("validates and normalises the staff PIN login body (business + PIN only)", () => {
+    expect(staffPinLoginBodySchema.parse({ tenantSlug: "  ANME-Trading ", pin: "1234" })).toEqual({
+      tenantSlug: "anme-trading",
+      pin: "1234",
+    });
+    expect(staffPinLoginBodySchema.safeParse({ tenantSlug: "anme-trading", pin: "12" }).success).toBe(false);
+    expect(staffPinLoginBodySchema.safeParse({ tenantSlug: "anme-trading", pin: "12ab" }).success).toBe(false);
+    expect(staffPinLoginBodySchema.safeParse({ tenantSlug: "a", pin: "1234" }).success).toBe(false);
+  });
+
+  it("validates contact reports for bugs and client incidents", () => {
+    expect(createContactReportBodySchema.parse({ message: "The till froze" }).category).toBe("other");
+    expect(
+      createContactReportBodySchema.parse({
+        category: "client_incident",
+        shopName: "ANME",
+        pagePath: "/partners",
+        message: "A customer could not dial the USSD QR",
+      }),
+    ).toMatchObject({ category: "client_incident", message: "A customer could not dial the USSD QR" });
+    expect(createContactReportBodySchema.safeParse({ category: "bug", message: "hi" }).success).toBe(false);
+    expect(
+      createContactReportBodySchema.safeParse({ category: "bug", email: "not-an-email", message: "Long enough" }).success,
+    ).toBe(false);
+    expect(createContactReportBodySchema.safeParse({ category: "unknown", message: "Long enough" }).success).toBe(false);
+  });
+
+  it("posts reports and staff logins without an Authorization header", async () => {
+    setApiToken("stale-token");
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          report: {
+            id: IDS.cashier,
+            category: "bug",
+            message: "The till froze",
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          token: "a.b.c",
+          user: { id: IDS.cashier, tenantId: IDS.tenant, branchId: IDS.branchDowntown, name: "Aline Uwase", role: "cashier", isActive: true },
+          branch: { id: IDS.branchDowntown, tenantId: IDS.tenant, name: "Downtown HQ", status: "active" },
+          tenant: { id: IDS.tenant, name: "ANME", slug: "anme-trading", kind: "grocery", logoUrl: null },
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ tenants: [publicTenant] }));
+    const original = globalThis.fetch;
+    globalThis.fetch = fetchImpl as unknown as typeof fetch;
+    const previous = process.env.NEXT_PUBLIC_BACKEND_URL;
+    process.env.NEXT_PUBLIC_BACKEND_URL = "http://backend.test";
+    try {
+      const report = await createContactReportRequest({ category: "bug", message: "The till froze" });
+      expect(report.report.message).toBe("The till froze");
+      const staff = await loginStaffPinRequest({ tenantSlug: " anme-trading ", pin: "1234" });
+      expect(staff.user.role).toBe("cashier");
+      expect(staff.branch.name).toBe("Downtown HQ");
+      const tenants = await fetchPublicTenants();
+      expect(tenants[0]?.logoUrl).toBe("https://cdn.example.test/anme.webp");
+    } finally {
+      if (previous === undefined) delete process.env.NEXT_PUBLIC_BACKEND_URL;
+      else process.env.NEXT_PUBLIC_BACKEND_URL = previous;
+      globalThis.fetch = original;
+    }
+    const calls = fetchImpl.mock.calls as unknown as Array<[string, RequestInit]>;
+    expect(calls[0]![0]).toBe("http://backend.test/api/public/contact-reports");
+    expect(calls[0]![1].method).toBe("POST");
+    expect(calls[0]![1].headers as Record<string, string>).not.toHaveProperty("Authorization");
+    expect(JSON.parse(String(calls[0]![1].body))).toMatchObject({ category: "bug", message: "The till froze" });
+    expect(calls[1]![0]).toBe("http://backend.test/api/auth/staff/login");
+    expect(JSON.parse(String(calls[1]![1].body))).toEqual({ tenantSlug: " anme-trading ", pin: "1234" });
+    expect(calls[1]![1].headers as Record<string, string>).not.toHaveProperty("Authorization");
+    expect(calls[2]![0]).toBe("http://backend.test/api/public/tenants");
+    expect(calls[2]![1].headers as Record<string, string>).not.toHaveProperty("Authorization");
   });
 });
 

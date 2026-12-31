@@ -7,7 +7,7 @@ import {
 
 export const metadata: Metadata = {
   title: "Log in",
-  description: "Sign in to NtangoPOS as a manager or cashier.",
+  description: "Sign in to NtangoPOS as the owner or start to work as staff with your PIN.",
   robots: { index: false, follow: false },
 };
 

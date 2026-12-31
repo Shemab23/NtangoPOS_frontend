@@ -32,6 +32,8 @@ export interface SessionUser {
   branchId: string | null;
   tenantName: string | null;
   tenantSlug: string | null;
+  tenantLogoUrl?: string | null;
+  tenantKind?: string | null;
   branchName: string | null;
 }
 
@@ -198,6 +200,14 @@ export function readStoredSession(
             tenantSlug:
               typeof rawUser.tenantSlug === "string"
                 ? rawUser.tenantSlug
+                : null,
+            tenantLogoUrl:
+              typeof rawUser.tenantLogoUrl === "string"
+                ? rawUser.tenantLogoUrl
+                : null,
+            tenantKind:
+              typeof rawUser.tenantKind === "string"
+                ? rawUser.tenantKind
                 : null,
             branchName:
               typeof rawUser.branchName === "string"
@@ -530,18 +540,24 @@ export function sessionUserFromLogin(input: {
   id: string;
   name: string;
   email?: string | null;
+  role?: SessionRole;
+  branchId?: string | null;
   tenantName?: string | null;
   tenantSlug?: string | null;
+  tenantLogoUrl?: string | null;
+  tenantKind?: string | null;
   branchName?: string | null;
 }): SessionUser {
   return {
     id: input.id,
     name: input.name,
     email: input.email ?? null,
-    role: "owner",
-    branchId: null,
+    role: input.role ?? "owner",
+    branchId: input.branchId ?? null,
     tenantName: input.tenantName ?? null,
     tenantSlug: input.tenantSlug ?? null,
+    tenantLogoUrl: input.tenantLogoUrl ?? null,
+    tenantKind: input.tenantKind ?? null,
     branchName: input.branchName ?? null,
   };
 }

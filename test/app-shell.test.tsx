@@ -107,7 +107,7 @@ function renderShell({
 }
 
 describe("AppShell navigation by role", () => {
-  it("gives a manager the full sidebar, top rail, user card and sign out", () => {
+  it("gives an owner the full sidebar, top rail, identity chip and logout", () => {
     const html = renderShell({ token: makeToken({ role: "owner" }), user: ownerUser, pathname: "/dashboard" });
     expect(html).toContain("CHILDREN-MARKER");
     // Three responsive layouts exist in the markup: sidebar (lg), top rail (md) and the hamburger for phones.
@@ -115,10 +115,11 @@ describe("AppShell navigation by role", () => {
     expect(html).toContain('aria-label="Section navigation"');
     expect(html).toContain('aria-label="Open menu"');
     expect(html).toContain('aria-controls="app-mobile-drawer"');
-    // Owner sees the dashboard, till and every shop-desk tab.
+    // Owner sees the dashboard, till and every shop-desk tab, profile first.
     for (const href of [
       "/dashboard",
       "/till",
+      "/owner?tab=profile",
       "/owner?tab=branches",
       "/owner?tab=staff",
       "/owner?tab=catalogue",
@@ -132,10 +133,16 @@ describe("AppShell navigation by role", () => {
     }
     expect(html).toContain("Workspace");
     expect(html).toContain("Shop desk");
+    // The identity chip shows the owner name, the Owner role label and the shop name,
+    // and links to the business profile so the logo/settings can be edited from anywhere.
     expect(html).toContain("Jean Claude");
-    expect(html).toContain("Manager · ANME Trading Group (Demo)");
-    expect(html).toContain("Sign out");
-    expect(html).toContain('href="/partners"');
+    expect(html).toContain(">Owner<");
+    expect(html).toContain("· ANME Trading Group (Demo)");
+    expect(html).toContain('title="Open business profile settings"');
+    expect(html).not.toContain("Manager");
+    // The sidebar ends with Logout only.
+    expect(html).toContain("Logout");
+    expect(html).not.toContain("Sign out");
     // The current page is highlighted in the sidebar and the top rail.
     const active = activeHrefs(html);
     expect(active.filter((href) => href === "/dashboard")).toHaveLength(2);
@@ -164,8 +171,34 @@ describe("AppShell navigation by role", () => {
       );
       expect(active.filter((href) => href === "/owner?tab=plan")).toHaveLength(2);
       expect(active.some((href) => href === "/owner?tab=branches")).toBe(false);
-      // Page title in the header reflects the active tab.
-      expect(container.innerHTML).toContain("Plan &amp; device");
+      expect(active.some((href) => href === "/owner?tab=profile")).toBe(false);
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  });
+
+  it("defaults the owner desk to the business profile tab when ?tab= is missing", async () => {
+    nav.pathname = "/owner";
+    nav.params = new URLSearchParams("");
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(
+          <AppProviders initialSession={{ token: makeToken({ role: "owner" }), user: ownerUser }} storage={null}>
+            <AppShell>
+              <div data-testid="page">CHILDREN-MARKER</div>
+            </AppShell>
+          </AppProviders>,
+        );
+      });
+      const active = [...container.querySelectorAll('a[aria-current="page"]')].map((link) =>
+        link.getAttribute("href"),
+      );
+      expect(active.filter((href) => href === "/owner?tab=profile")).toHaveLength(2);
+      expect(active.some((href) => href === "/owner?tab=branches")).toBe(false);
     } finally {
       await act(async () => root.unmount());
       container.remove();
@@ -182,8 +215,10 @@ describe("AppShell navigation by role", () => {
     expect(html).toContain('href="/dashboard"');
     expect(html).toContain('href="/till"');
     expect(html).toContain("Aline Uwase");
-    expect(html).toContain("Cashier · ANME Trading Group (Demo)");
+    expect(html).toContain(">Cashier<");
+    expect(html).toContain("· ANME Trading Group (Demo)");
     expect(html).toContain("Workspace");
+    expect(html).toContain("Logout");
     expect(html).not.toContain("Shop desk");
     expect(html).not.toContain("/owner");
     expect(html).not.toContain("Branches");

@@ -31,12 +31,22 @@ export function PartnerCard({ partner, compact = false }: { partner: PublicPartn
       )}
     >
       <div className="flex items-start gap-3.5">
-        <span
-          aria-hidden="true"
-          className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-enamel-100 font-display text-base font-extrabold text-enamel-800"
-        >
-          {initialsFor(partner.name)}
-        </span>
+        {partner.logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={partner.logoUrl}
+            alt={`${partner.name} logo`}
+            loading="lazy"
+            className="size-12 shrink-0 rounded-[14px] border border-line bg-fresh-coat object-cover"
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-enamel-100 font-display text-base font-extrabold text-enamel-800"
+          >
+            {initialsFor(partner.name)}
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <h3 className="font-display text-lg font-extrabold leading-tight tracking-[-0.015em] text-ink">
             <Link href={`/partners/${encodeURIComponent(partner.slug)}`} className="hover:text-enamel-700">
@@ -51,6 +61,10 @@ export function PartnerCard({ partner, compact = false }: { partner: PublicPartn
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-1.5">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-enamel-50 px-2.5 py-1 text-[11px] font-extrabold text-enamel-800">
+          <Icon name="tag" className="size-3.5" />
+          {partnersContent.kinds[partner.kind] ?? partner.kind}
+        </span>
         {partner.acceptsOnlineOrders ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-enamel-100 px-2.5 py-1 text-[11px] font-extrabold text-enamel-800">
             <Icon name="check" className="size-3.5" />
@@ -66,6 +80,12 @@ export function PartnerCard({ partner, compact = false }: { partner: PublicPartn
           <Icon name="tag" className="size-3.5" />
           {copy.products(partner.productCount)}
         </span>
+        {partner.inStockProductCount > 0 ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-enamel-100 px-2.5 py-1 text-[11px] font-extrabold text-enamel-800">
+            <Icon name="check" className="size-3.5" />
+            {copy.inStock(partner.inStockProductCount)}
+          </span>
+        ) : null}
         <span className="inline-flex items-center gap-1.5 rounded-full bg-ink/5 px-2.5 py-1 text-[11px] font-extrabold text-ink/70">
           <Icon name="branch" className="size-3.5" />
           {copy.branches(branches.length)}
@@ -74,7 +94,9 @@ export function PartnerCard({ partner, compact = false }: { partner: PublicPartn
 
       {branches.length > 0 ? (
         <p className="mt-3 line-clamp-2 text-xs font-semibold leading-relaxed text-muted">
-          {branches.map((branch) => branch.name).join(" · ")}
+          {branches
+            .map((branch) => (branch.location ? `${branch.name} (${branch.location})` : branch.name))
+            .join(" · ")}
         </p>
       ) : (
         <p className="mt-3 text-xs font-semibold text-muted">{copy.noBranches}</p>
