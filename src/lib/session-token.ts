@@ -32,7 +32,9 @@ function decodeBase64Url(input: string): string | null {
  * hint only: the API verifies the signature on every request. We still reject
  * anything that does not look like a claims payload.
  */
-export function decodeSessionToken(token: string | null | undefined): SessionClaims | null {
+export function decodeSessionToken(
+  token: string | null | undefined,
+): SessionClaims | null {
   if (!token) return null;
   const parts = token.split(".");
   if (parts.length !== 3) return null;
@@ -40,7 +42,8 @@ export function decodeSessionToken(token: string | null | undefined): SessionCla
   if (!json) return null;
   try {
     const raw = JSON.parse(json) as Record<string, unknown>;
-    if (typeof raw.tenantId !== "string" || typeof raw.userId !== "string") return null;
+    if (typeof raw.tenantId !== "string" || typeof raw.userId !== "string")
+      return null;
     if (typeof raw.exp !== "number") return null;
     const rawRole = raw.role;
     const role: SessionRole = rawRole === "cashier" ? "cashier" : "owner";
@@ -57,11 +60,25 @@ export function decodeSessionToken(token: string | null | undefined): SessionCla
   }
 }
 
-export function isSessionExpired(claims: Pick<SessionClaims, "exp">, now: number = Date.now()): boolean {
+export function isSessionExpired(
+  claims: Pick<SessionClaims, "exp">,
+  now: number = Date.now(),
+): boolean {
   return claims.exp * 1000 <= now;
 }
 
 /** True for owner/manager tokens (everything is visible). */
 export function isManagerRole(role: string | null | undefined): boolean {
   return role !== "cashier";
+}
+/** 24-hour grace period after token expiry so an offline till can keep selling. */
+export const OFFLINE_TILL_GRACE_MS = 24 * 60 * 60 * 1000;
+
+export function isWithinOfflineTillGrace(
+  claims: Pick<SessionClaims, "exp">,
+  now: number = Date.now(),
+  graceMs: number = OFFLINE_TILL_GRACE_MS,
+): boolean {
+  const expMs = claims.exp * 1000;
+  return expMs <= now && now - expMs < graceMs;
 }

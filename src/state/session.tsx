@@ -1,15 +1,5 @@
 "use client";
 
-// Session store: one place that knows who is signed in on this device.
-//
-// - The token is a three-part claims token (see src/lib/session-token.ts);
-//   claims are decoded for routing hints, and the API still verifies them.
-// - The session is mirrored to localStorage (ntangopos.session.v1) and to the
-//   ntangopos_session cookie so the Next proxy (src/proxy.ts) can guard routes
-//   before a page is ever served.
-// - The till's saved branch + cashier ("cashier sign-in on this till") lives
-//   next to it under ntangopos.till.v1 and is readable without a session.
-
 import {
   createContext,
   useCallback,
@@ -23,6 +13,7 @@ import {
 import { setApiToken } from "@/api/client";
 import {
   isSessionExpired,
+  isWithinOfflineTillGrace,
   SESSION_COOKIE,
   SESSION_STORAGE_KEY,
   decodeSessionToken,
@@ -31,6 +22,7 @@ import {
 } from "@/lib/session-token";
 
 export const TILL_STORAGE_KEY = "ntangopos.till.v1";
+export const OFFLINE_GRACE_STORAGE_KEY = "ntangopos.offline-grace.v1";
 
 export interface SessionUser {
   id: string;
@@ -59,6 +51,11 @@ export interface TillDevice {
 
 export type SessionStatus = "loading" | "authenticated" | "anonymous";
 
+export interface OfflineTillSession {
+  claims: SessionClaims;
+  user: SessionUser | null;
+}
+
 export interface SessionSnapshot {
   status: SessionStatus;
   token: string | null;
@@ -66,6 +63,8 @@ export interface SessionSnapshot {
   user: SessionUser | null;
   /** True when a stored token was found but had already expired. */
   expired: boolean;
+  /** Non-null when the token expired <24h ago so the till can keep selling offline. */
+  offlineTillSession: OfflineTillSession | null;
 }
 
 export interface MinimalStorage {
@@ -111,11 +110,46 @@ function clearCookie(): void {
   document.cookie = `${SESSION_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
 }
 
+export function readOfflineTillGrace(
+  storage: MinimalStorage | null,
+  now: number = Date.now(),
+): OfflineTillSession | null {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(OFFLINE_GRACE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredSession>;
+    const token = typeof parsed.token === "string" ? parsed.token : null;
+    const claims = decodeSessionToken(token);
+    if (!token || !claims || claims.mustChangePassword) {
+      storage.removeItem(OFFLINE_GRACE_STORAGE_KEY);
+      return null;
+    }
+    if (!isSessionExpired(claims, now)) {
+      return { claims, user: parsed.user ?? null };
+    }
+    if (isWithinOfflineTillGrace(claims, now)) {
+      return { claims, user: parsed.user ?? null };
+    }
+    storage.removeItem(OFFLINE_GRACE_STORAGE_KEY);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function readStoredSession(
   storage: MinimalStorage | null,
   now: number = Date.now(),
 ): { snapshot: SessionSnapshot; stored: StoredSession | null } {
-  const anonymous: SessionSnapshot = { status: "anonymous", token: null, claims: null, user: null, expired: false };
+  const anonymous: SessionSnapshot = {
+    status: "anonymous",
+    token: null,
+    claims: null,
+    user: null,
+    expired: false,
+    offlineTillSession: null,
+  };
   if (!storage) return { snapshot: anonymous, stored: null };
 
   let raw: string | null = null;
@@ -124,7 +158,13 @@ export function readStoredSession(
   } catch {
     return { snapshot: anonymous, stored: null };
   }
-  if (!raw) return { snapshot: anonymous, stored: null };
+  if (!raw) {
+    const grace = readOfflineTillGrace(storage, now);
+    return {
+      snapshot: { ...anonymous, offlineTillSession: grace },
+      stored: null,
+    };
+  }
 
   try {
     const parsed = JSON.parse(raw) as Partial<StoredSession>;
@@ -136,7 +176,11 @@ export function readStoredSession(
     }
     if (isSessionExpired(claims, now)) {
       storage.removeItem(SESSION_STORAGE_KEY);
-      return { snapshot: { ...anonymous, expired: true }, stored: null };
+      const grace = readOfflineTillGrace(storage, now);
+      return {
+        snapshot: { ...anonymous, expired: true, offlineTillSession: grace },
+        stored: null,
+      };
     }
     const rawUser = (parsed.user ?? null) as Partial<SessionUser> | null;
     const user: SessionUser | null =
@@ -147,14 +191,30 @@ export function readStoredSession(
             email: typeof rawUser.email === "string" ? rawUser.email : null,
             role: claims.role,
             branchId: claims.branchId,
-            tenantName: typeof rawUser.tenantName === "string" ? rawUser.tenantName : null,
-            tenantSlug: typeof rawUser.tenantSlug === "string" ? rawUser.tenantSlug : null,
-            branchName: typeof rawUser.branchName === "string" ? rawUser.branchName : null,
+            tenantName:
+              typeof rawUser.tenantName === "string"
+                ? rawUser.tenantName
+                : null,
+            tenantSlug:
+              typeof rawUser.tenantSlug === "string"
+                ? rawUser.tenantSlug
+                : null,
+            branchName:
+              typeof rawUser.branchName === "string"
+                ? rawUser.branchName
+                : null,
           }
         : null;
     const stored: StoredSession = { token, user };
     return {
-      snapshot: { status: "authenticated", token, claims, user, expired: false },
+      snapshot: {
+        status: "authenticated",
+        token,
+        claims,
+        user,
+        expired: false,
+        offlineTillSession: null,
+      },
       stored,
     };
   } catch {
@@ -167,7 +227,9 @@ export function readStoredSession(
   }
 }
 
-export function readTillDevice(storage: MinimalStorage | null): TillDevice | null {
+export function readTillDevice(
+  storage: MinimalStorage | null,
+): TillDevice | null {
   if (!storage) return null;
   try {
     const raw = storage.getItem(TILL_STORAGE_KEY);
@@ -184,7 +246,8 @@ export function readTillDevice(storage: MinimalStorage | null): TillDevice | nul
     return {
       tenantSlug: value.tenantSlug,
       branchId: value.branchId,
-      branchName: typeof value.branchName === "string" ? value.branchName : "Branch",
+      branchName:
+        typeof value.branchName === "string" ? value.branchName : "Branch",
       userId: value.userId,
       userName: value.userName,
     };
@@ -199,6 +262,7 @@ const LOADING_SNAPSHOT: SessionSnapshot = {
   claims: null,
   user: null,
   expired: false,
+  offlineTillSession: null,
 };
 
 export interface SessionProviderProps {
@@ -211,17 +275,50 @@ export interface SessionProviderProps {
   now?: () => number;
 }
 
-export function SessionProvider({ children, initial, storage, now }: SessionProviderProps) {
+export function SessionProvider({
+  children,
+  initial,
+  storage,
+  now,
+}: SessionProviderProps) {
   const seeded = initial !== undefined;
-  // Lazy initial state: the seed (tests / SSR only) is read once at mount, and
-  // an already-expired seed token is refused just like a stored one.
   const [snapshot, setSnapshot] = useState<SessionSnapshot>(() => {
     if (!seeded) return LOADING_SNAPSHOT;
-    if (!initial) return { status: "anonymous", token: null, claims: null, user: null, expired: false };
+    if (!initial) {
+      return {
+        status: "anonymous",
+        token: null,
+        claims: null,
+        user: null,
+        expired: false,
+        offlineTillSession: null,
+      };
+    }
     const claims = decodeSessionToken(initial.token);
-    if (!claims) return { status: "anonymous", token: null, claims: null, user: null, expired: false };
-    if (isSessionExpired(claims, now ? now() : Date.now())) {
-      return { status: "anonymous", token: null, claims: null, user: null, expired: true };
+    if (!claims) {
+      return {
+        status: "anonymous",
+        token: null,
+        claims: null,
+        user: null,
+        expired: false,
+        offlineTillSession: null,
+      };
+    }
+    const nowTime = now ? now() : Date.now();
+    if (isSessionExpired(claims, nowTime)) {
+      const grace =
+        !claims.mustChangePassword && isWithinOfflineTillGrace(claims, nowTime)
+          ? { claims, user: initial.user ?? null }
+          : null;
+      return {
+        status: "anonymous",
+        token: null,
+        claims: null,
+        user: null,
+        expired: true,
+        offlineTillSession: grace,
+      };
     }
     return {
       status: "authenticated",
@@ -229,6 +326,7 @@ export function SessionProvider({ children, initial, storage, now }: SessionProv
       claims,
       user: initial.user ?? null,
       expired: false,
+      offlineTillSession: null,
     };
   });
   const [tillDevice, setTillDevice] = useState<TillDevice | null>(() =>
@@ -246,14 +344,21 @@ export function SessionProvider({ children, initial, storage, now }: SessionProv
     nowRef.current = now;
   }, [store, now]);
 
-  // Hydrate once on the client (skipped when seeded for tests / SSR).
   useEffect(() => {
     if (seeded) return;
     const current = storageRef.current;
-    const { snapshot: restored, stored } = readStoredSession(current, nowRef.current?.());
+    const { snapshot: restored, stored } = readStoredSession(
+      current,
+      nowRef.current?.(),
+    );
     if (restored.status === "authenticated" && restored.claims && stored) {
       setApiToken(stored.token);
       writeCookie(stored.token, restored.claims.exp);
+      try {
+        current?.setItem(OFFLINE_GRACE_STORAGE_KEY, JSON.stringify(stored));
+      } catch {
+        // ignore
+      }
     } else if (restored.expired) {
       clearCookie();
     }
@@ -261,9 +366,12 @@ export function SessionProvider({ children, initial, storage, now }: SessionProv
     setTillDevice(readTillDevice(current));
   }, [seeded]);
 
-  // Keep the API bearer token and cookie in sync with the snapshot.
   useEffect(() => {
-    if (snapshot.status === "authenticated" && snapshot.token && snapshot.claims) {
+    if (
+      snapshot.status === "authenticated" &&
+      snapshot.token &&
+      snapshot.claims
+    ) {
       setApiToken(snapshot.token);
     } else if (snapshot.status === "anonymous") {
       setApiToken(null);
@@ -274,8 +382,13 @@ export function SessionProvider({ children, initial, storage, now }: SessionProv
     const current = storageRef.current;
     if (!current) return;
     try {
-      if (next) current.setItem(SESSION_STORAGE_KEY, JSON.stringify(next));
-      else current.removeItem(SESSION_STORAGE_KEY);
+      if (next) {
+        current.setItem(SESSION_STORAGE_KEY, JSON.stringify(next));
+        current.setItem(OFFLINE_GRACE_STORAGE_KEY, JSON.stringify(next));
+      } else {
+        current.removeItem(SESSION_STORAGE_KEY);
+        current.removeItem(OFFLINE_GRACE_STORAGE_KEY);
+      }
     } catch {
       // Private mode / quota: the in-memory session still works for this tab.
     }
@@ -285,7 +398,14 @@ export function SessionProvider({ children, initial, storage, now }: SessionProv
     (session: StoredSession) => {
       const claims = decodeSessionToken(session.token);
       if (!claims) {
-        setSnapshot({ status: "anonymous", token: null, claims: null, user: null, expired: false });
+        setSnapshot({
+          status: "anonymous",
+          token: null,
+          claims: null,
+          user: null,
+          expired: false,
+          offlineTillSession: null,
+        });
         return;
       }
       const user: SessionUser | null = session.user
@@ -297,6 +417,7 @@ export function SessionProvider({ children, initial, storage, now }: SessionProv
         claims,
         user,
         expired: false,
+        offlineTillSession: null,
       };
       setSnapshot(next);
       setApiToken(session.token);
@@ -306,26 +427,44 @@ export function SessionProvider({ children, initial, storage, now }: SessionProv
     [persist],
   );
 
-  const refreshSession = useCallback((token: string, user?: Partial<SessionUser>) => {
-    const claims = decodeSessionToken(token);
-    if (!claims) return;
-    setSnapshot((previous) => {
-      const nextUser = previous.user ? { ...previous.user, ...user, role: claims.role, branchId: claims.branchId } : null;
-      const next: SessionSnapshot = {
-        status: "authenticated",
-        token,
-        claims,
-        user: nextUser,
-        expired: false,
-      };
-      persist({ token, user: nextUser });
-      writeCookie(token, claims.exp);
-      return next;
-    });
-  }, [persist]);
+  const refreshSession = useCallback(
+    (token: string, user?: Partial<SessionUser>) => {
+      const claims = decodeSessionToken(token);
+      if (!claims) return;
+      setSnapshot((previous) => {
+        const nextUser = previous.user
+          ? {
+              ...previous.user,
+              ...user,
+              role: claims.role,
+              branchId: claims.branchId,
+            }
+          : null;
+        const next: SessionSnapshot = {
+          status: "authenticated",
+          token,
+          claims,
+          user: nextUser,
+          expired: false,
+          offlineTillSession: null,
+        };
+        persist({ token, user: nextUser });
+        writeCookie(token, claims.exp);
+        return next;
+      });
+    },
+    [persist],
+  );
 
   const signOut = useCallback(() => {
-    setSnapshot({ status: "anonymous", token: null, claims: null, user: null, expired: false });
+    setSnapshot({
+      status: "anonymous",
+      token: null,
+      claims: null,
+      user: null,
+      expired: false,
+      offlineTillSession: null,
+    });
     setApiToken(null);
     clearCookie();
     persist(null);
@@ -354,34 +493,39 @@ export function SessionProvider({ children, initial, storage, now }: SessionProv
       tillDevice,
       saveTillDevice,
     }),
-    [snapshot, saveSession, refreshSession, signOut, tillDevice, saveTillDevice],
+    [
+      snapshot,
+      saveSession,
+      refreshSession,
+      signOut,
+      tillDevice,
+      saveTillDevice,
+    ],
   );
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  return (
+    <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
+  );
 }
 
 export function useSession(): SessionContextValue {
   const context = useContext(SessionContext);
   if (!context) {
-    throw new Error("useSession must be used inside <SessionProvider> (mounted by AppProviders in src/app/layout.tsx).");
+    throw new Error(
+      "useSession must be used inside <SessionProvider> (mounted by AppProviders in src/app/layout.tsx).",
+    );
   }
   return context;
 }
 
-/**
- * Session when one is available, otherwise null. Legacy local-store screens
- * (the till, its status bar) and unit tests can render them without a provider.
- */
 export function useOptionalSession(): SessionContextValue | null {
   return useContext(SessionContext);
 }
 
-/** Convenience: the signed-in user, or null. */
 export function useCurrentUser(): SessionUser | null {
   return useSession().user;
 }
 
-/** Build the SessionUser from a login response + optional shop context. */
 export function sessionUserFromLogin(input: {
   id: string;
   name: string;

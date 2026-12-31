@@ -37,41 +37,62 @@ export function TillSyncRuntime() {
 
   const status = session?.status ?? "anonymous";
   const authenticated = status === "authenticated";
+  const grace = session?.offlineTillSession ?? null;
+  const graceActive = grace !== null;
   const branchId =
     session?.claims?.branchId ??
     session?.user?.branchId ??
+    grace?.claims.branchId ??
+    grace?.user?.branchId ??
     session?.tillDevice?.branchId ??
     null;
   const cashierId =
     session?.claims?.userId ??
     session?.user?.id ??
+    grace?.claims.userId ??
+    grace?.user?.id ??
     session?.tillDevice?.userId ??
     null;
   const branchName =
-    session?.user?.branchName ?? session?.tillDevice?.branchName ?? null;
+    session?.user?.branchName ??
+    grace?.user?.branchName ??
+    session?.tillDevice?.branchName ??
+    null;
   const cashierName =
-    session?.user?.name ?? session?.tillDevice?.userName ?? null;
+    session?.user?.name ??
+    grace?.user?.name ??
+    session?.tillDevice?.userName ??
+    null;
 
   useEffect(() => {
     engine.bindIdentity({ branchId, cashierId, branchName, cashierName });
+
+    if (!authenticated) {
+      store.registerSyncHandler(null);
+      if (graceActive) {
+        store.setSyncError(
+          "Session expired — sign in again to sync queued sales.",
+        );
+      }
+      return;
+    }
+
     store.registerSyncHandler(() => {
       void engine.syncAll();
     });
 
     // Open: push any queued sales, then pull the working set.
-    if (authenticated) {
-      void engine.syncAll();
-    }
+    void engine.syncAll();
 
     // Background cadence (the guide's 60-minute refresh). The effect re-runs
     // (and this timer is recreated) whenever the signed-in state changes.
     const intervalId = window.setInterval(() => {
-      if (authenticated) void engine.refresh();
+      void engine.refresh();
     }, PULL_INTERVAL_MS);
 
     // Browsers can pause timers while the tab is hidden: re-check on return.
     const onVisibility = () => {
-      if (document.visibilityState === "visible" && authenticated) {
+      if (document.visibilityState === "visible") {
         void engine.maybeRefresh();
       }
     };
@@ -88,7 +109,6 @@ export function TillSyncRuntime() {
     );
     let debounce: ReturnType<typeof setTimeout> | null = null;
     const unsubscribe = store.subscribe(() => {
-      if (!authenticated) return;
       const current = store.getState();
       const isOnline = current.device.online;
       const reconnected = !wasOnline && isOnline;
@@ -126,6 +146,7 @@ export function TillSyncRuntime() {
     engine,
     store,
     authenticated,
+    graceActive,
     branchId,
     cashierId,
     branchName,

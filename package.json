@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
@@ -18,11 +18,13 @@
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.1",
     "@fontsource-variable/karla": "^5.3.1",
+    "@serwist/next": "^9.6.0",
     "@tanstack/react-query": "^5.109.0",
     "next": "16.5.3",
     "qrcode-generator": "^2.0.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "serwist": "^9.6.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

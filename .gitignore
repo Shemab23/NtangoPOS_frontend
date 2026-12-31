@@ -33,3 +33,7 @@ pnpm-debug.log*
 .DS_Store
 .idea/
 .vscode/
+
+# serwist
+/public/sw.js
+/public/sw.js.map

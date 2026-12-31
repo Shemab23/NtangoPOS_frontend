@@ -1,29 +1,31 @@
 "use client";
 
-// The signed-in application shell.
-//
-//   large screens (lg+): a sticky left sidebar with the full role-filtered nav
-//   medium screens (md): a top bar with the nav links in a horizontal rail
-//   phones (<md):        a top bar with a hamburger that opens a slide-in drawer
-//
-// The shell is also a second line of defence for role access: it only lists
-// what the role may use, and if a cashier ever mounts an owner page before the
-// proxy redirects, the shell bounces them to /dashboard?denied=owner without
-// rendering the children.
-
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { clearApiCache } from "@/api/cache";
 import { Brand } from "@/components/brand";
 import { Icon } from "@/components/icons";
 import { buttonClass, cx } from "@/components/ui";
-import { ConnectionPill, ConnectionPill_Offline } from "@/components/app/connection-pill";
+import {
+  ConnectionPill,
+  ConnectionPill_Offline,
+} from "@/components/app/connection-pill";
 import { navGroupsForRole, ROLE_LABELS, type NavItem } from "@/data/navigation";
 import { useSession } from "@/state/session";
 
-function isItemActive(item: NavItem, pathname: string, ownerTab: string): boolean {
+function isItemActive(
+  item: NavItem,
+  pathname: string,
+  ownerTab: string,
+): boolean {
   if (item.tab) {
     return pathname.startsWith("/owner") && item.tab === ownerTab;
   }
@@ -78,9 +80,14 @@ function NavLinks({
           >
             <Icon
               name={item.icon}
-              className={cx("size-[18px] shrink-0", isActive ? "text-amber-200" : "text-muted")}
+              className={cx(
+                "size-[18px] shrink-0",
+                isActive ? "text-amber-200" : "text-muted",
+              )}
             />
-            <span className="min-w-0 flex-1 truncate">{variant === "top" ? item.shortLabel : item.label}</span>
+            <span className="min-w-0 flex-1 truncate">
+              {variant === "top" ? item.shortLabel : item.label}
+            </span>
           </Link>
         );
       })}
@@ -88,14 +95,29 @@ function NavLinks({
   );
 }
 
-function ShellPill({ offlinePreview, compact }: { offlinePreview?: boolean; compact?: boolean }) {
+function ShellPill({
+  offlinePreview,
+  compact,
+}: {
+  offlinePreview?: boolean;
+  compact?: boolean;
+}) {
   if (offlinePreview) return <ConnectionPill_Offline />;
   return <ConnectionPill compact={compact} />;
 }
 
-function ShellSkeleton({ label = "Checking your session" }: { label?: string }) {
+function ShellSkeleton({
+  label = "Checking your session",
+}: {
+  label?: string;
+}) {
   return (
-    <div className="min-h-dvh bg-plaster lg:grid lg:grid-cols-[272px_minmax(0,1fr)]" role="status" aria-live="polite" aria-busy="true">
+    <div
+      className="min-h-dvh bg-plaster lg:grid lg:grid-cols-[272px_minmax(0,1fr)]"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+    >
       <aside className="hidden border-r border-line bg-fresh-coat p-4 lg:flex lg:flex-col lg:gap-3">
         <div className="skeleton h-9 w-36 rounded-[10px]" />
         <div className="mt-6 skeleton h-3 w-20 rounded-full" />
@@ -126,7 +148,13 @@ function ShellSkeleton({ label = "Checking your session" }: { label?: string }) 
   );
 }
 
-function AppShellInner({ children, offlinePreview = false }: { children: ReactNode; offlinePreview?: boolean }) {
+function AppShellInner({
+  children,
+  offlinePreview = false,
+}: {
+  children: ReactNode;
+  offlinePreview?: boolean;
+}) {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -135,6 +163,13 @@ function AppShellInner({ children, offlinePreview = false }: { children: ReactNo
   const [ownerTab, setOwnerTab] = useState("branches");
   const handleOwnerTab = useCallback((tab: string) => setOwnerTab(tab), []);
 
+  function isTillGracePath(pathname: string): boolean {
+    return (
+      pathname === "/till" ||
+      pathname.startsWith("/pay/") ||
+      pathname.startsWith("/receipt/")
+    );
+  }
   // Close the phone drawer whenever the route changes (external navigation state).
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -157,13 +192,23 @@ function AppShellInner({ children, offlinePreview = false }: { children: ReactNo
   }, [drawerOpen]);
 
   const role = session.role;
+
+  const tillGrace =
+    session.status !== "authenticated" &&
+    session.offlineTillSession !== null &&
+    isTillGracePath(pathname);
+  const effectiveRole = role ?? session.offlineTillSession?.claims.role ?? null;
   const mustChangePassword = session.claims?.mustChangePassword === true;
-  const blockedForRole = role !== null && role !== "owner" && pathname.startsWith("/owner");
+  const blockedForRole =
+    effectiveRole !== null &&
+    effectiveRole !== "owner" &&
+    pathname.startsWith("/owner");
 
   useEffect(() => {
     if (!session.hydrated) return;
-    if (session.status !== "authenticated" || !role) {
-      const search = typeof window !== "undefined" ? window.location.search : "";
+    if ((session.status !== "authenticated" && !tillGrace) || !effectiveRole) {
+      const search =
+        typeof window !== "undefined" ? window.location.search : "";
       const next = `${pathname}${search}`;
       router.replace(`/login?next=${encodeURIComponent(next)}`);
       return;
@@ -172,17 +217,43 @@ function AppShellInner({ children, offlinePreview = false }: { children: ReactNo
       router.replace("/login");
       return;
     }
-    if (role !== "owner" && pathname.startsWith("/owner")) {
+    if (effectiveRole !== "owner" && pathname.startsWith("/owner")) {
       router.replace("/dashboard?denied=owner");
     }
-  }, [session.hydrated, session.status, session.claims, role, pathname, router]);
+  }, [
+    session.hydrated,
+    session.status,
+    session.claims,
+    tillGrace,
+    effectiveRole,
+    pathname,
+    router,
+  ]);
 
-  if (!session.hydrated || session.status !== "authenticated" || !role || mustChangePassword || blockedForRole) {
+  if (
+    !session.hydrated ||
+    (session.status !== "authenticated" && !tillGrace) ||
+    !effectiveRole ||
+    mustChangePassword ||
+    blockedForRole
+  ) {
+    return <ShellSkeleton />;
+  }
+
+  if (
+    !session.hydrated ||
+    session.status !== "authenticated" ||
+    !role ||
+    mustChangePassword ||
+    blockedForRole
+  ) {
     return <ShellSkeleton />;
   }
 
   const groups = navGroupsForRole(role);
-  const activeItem = groups.flatMap((group) => group.items).find((item) => isItemActive(item, pathname, ownerTab));
+  const activeItem = groups
+    .flatMap((group) => group.items)
+    .find((item) => isItemActive(item, pathname, ownerTab));
   const pageLabel = activeItem?.label ?? "NtangoPOS";
   const roleLabel = ROLE_LABELS[role];
   const userName = session.user?.name ?? "Signed in";
@@ -204,7 +275,9 @@ function AppShellInner({ children, offlinePreview = false }: { children: ReactNo
         {userName.trim().slice(0, 1).toUpperCase() || "N"}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-extrabold leading-tight text-ink">{userName}</p>
+        <p className="truncate text-sm font-extrabold leading-tight text-ink">
+          {userName}
+        </p>
         <p className="truncate text-[11px] font-bold uppercase tracking-[0.08em] text-muted">
           {roleLabel}
           {shopName ? ` · ${shopName}` : ""}
@@ -222,7 +295,10 @@ function AppShellInner({ children, offlinePreview = false }: { children: ReactNo
       {/* Large screens: sidebar */}
       <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r border-line bg-fresh-coat px-4 py-4 lg:flex">
         <Brand href="/dashboard" className="px-1" />
-        <nav aria-label="Main navigation" className="mt-6 flex flex-1 flex-col gap-5">
+        <nav
+          aria-label="Main navigation"
+          className="mt-6 flex flex-1 flex-col gap-5"
+        >
           {groups.map((group) => (
             <div key={group.id}>
               <p className="px-3 pb-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted">
@@ -269,7 +345,9 @@ function AppShellInner({ children, offlinePreview = false }: { children: ReactNo
               <Brand href="/dashboard" />
             </div>
             <div className="hidden min-w-0 lg:block">
-              <p className="truncate font-display text-xl font-extrabold tracking-[-0.02em] text-ink">{pageLabel}</p>
+              <p className="truncate font-display text-xl font-extrabold tracking-[-0.02em] text-ink">
+                {pageLabel}
+              </p>
             </div>
 
             <div className="ml-auto flex items-center gap-2">
@@ -301,23 +379,33 @@ function AppShellInner({ children, offlinePreview = false }: { children: ReactNo
             aria-label="Section navigation"
             className="no-scrollbar hidden items-center gap-1 overflow-x-auto border-t border-line/70 px-4 py-2 sm:px-6 md:flex lg:hidden"
           >
-            {groups.flatMap((group) => group.items).map((item) => {
-              const isActive = isItemActive(item, pathname, ownerTab);
-              return (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  aria-current={isActive ? "page" : undefined}
-                  className={cx(
-                    "inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-bold transition-colors",
-                    isActive ? "bg-enamel-green text-plaster" : "text-ink/80 hover:bg-enamel-50 hover:text-ink",
-                  )}
-                >
-                  <Icon name={item.icon} className={cx("size-4", isActive ? "text-amber-200" : "text-muted")} />
-                  {item.shortLabel}
-                </Link>
-              );
-            })}
+            {groups
+              .flatMap((group) => group.items)
+              .map((item) => {
+                const isActive = isItemActive(item, pathname, ownerTab);
+                return (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    aria-current={isActive ? "page" : undefined}
+                    className={cx(
+                      "inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-bold transition-colors",
+                      isActive
+                        ? "bg-enamel-green text-plaster"
+                        : "text-ink/80 hover:bg-enamel-50 hover:text-ink",
+                    )}
+                  >
+                    <Icon
+                      name={item.icon}
+                      className={cx(
+                        "size-4",
+                        isActive ? "text-amber-200" : "text-muted",
+                      )}
+                    />
+                    {item.shortLabel}
+                  </Link>
+                );
+              })}
           </nav>
         </header>
 
@@ -328,7 +416,12 @@ function AppShellInner({ children, offlinePreview = false }: { children: ReactNo
 
       {/* Phones: slide-in drawer */}
       {drawerOpen ? (
-        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+        <div
+          className="fixed inset-0 z-50 md:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+        >
           <button
             type="button"
             aria-label="Close menu"
@@ -349,7 +442,10 @@ function AppShellInner({ children, offlinePreview = false }: { children: ReactNo
               </button>
             </div>
 
-            <nav aria-label="Mobile navigation" className="mt-5 flex flex-1 flex-col gap-5">
+            <nav
+              aria-label="Mobile navigation"
+              className="mt-5 flex flex-1 flex-col gap-5"
+            >
               {groups.map((group) => (
                 <div key={group.id}>
                   <p className="px-3 pb-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted">
@@ -369,15 +465,27 @@ function AppShellInner({ children, offlinePreview = false }: { children: ReactNo
 
             <div className="mt-5 flex flex-col gap-2.5 border-t border-line pt-4">
               {userCard}
-              <button type="button" onClick={handleSignOut} className={buttonClass("secondary", "md", "w-full")}>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className={buttonClass("secondary", "md", "w-full")}
+              >
                 <Icon name="logout" className="size-4" />
                 Sign out
               </button>
               <div className="flex items-center justify-between px-1 text-xs font-semibold text-muted">
-                <Link href="/" onClick={() => setDrawerOpen(false)} className="hover:text-ink">
+                <Link
+                  href="/"
+                  onClick={() => setDrawerOpen(false)}
+                  className="hover:text-ink"
+                >
                   Public home
                 </Link>
-                <Link href="/partners" onClick={() => setDrawerOpen(false)} className="hover:text-ink">
+                <Link
+                  href="/partners"
+                  onClick={() => setDrawerOpen(false)}
+                  className="hover:text-ink"
+                >
                   Partner shops
                 </Link>
               </div>
