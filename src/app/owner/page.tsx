@@ -16,7 +16,7 @@ export default async function OwnerPage({
   const rawTab = Array.isArray(params.tab) ? params.tab[0] : params.tab;
   return (
     <AppShell>
-      <OwnerClient initialTab={rawTab ?? null} />
+      <OwnerClient key={rawTab ?? "branches"} initialTab={rawTab ?? null} />
     </AppShell>
   );
 }
